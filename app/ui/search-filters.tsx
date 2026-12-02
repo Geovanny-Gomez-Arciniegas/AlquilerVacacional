@@ -172,10 +172,10 @@ export default function SearchFilters() {
           <div className="flex flex-col md:flex-row items-center gap-2 md:gap-4 flex-wrap w-full">
             <div className="flex items-center gap-1.5 bg-slate-50 border border-slate-100 rounded-2xl px-3 py-2 w-full md:w-auto">
               <UserGroupIcon className="w-4 h-4 text-emerald-500" />
-              <select className="w-full"
+              <select
                 value={guests}
                 onChange={(e) => handleGuestsChange(Number(e.target.value))}
-                className="bg-transparent text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
+                className="w-full bg-transparent text-xs font-bold text-slate-700 focus:outline-none cursor-pointer"
               >
                 {[1, 2, 3, 4, 5, 6, 8, 10].map((num) => (
                   <option key={num} value={num}>
