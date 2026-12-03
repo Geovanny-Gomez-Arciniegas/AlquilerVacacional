@@ -11,6 +11,8 @@ import { updateProperty, deleteProperty } from '@/app/lib/actions';
 import { HostProperty } from '@/app/host/dashboard-client';
 import { compressAndConvertToWebP } from '@/app/lib/image-optimizer';
 import { ArrowUpTrayIcon, XMarkIcon } from '@heroicons/react/24/outline';
+import GuestCountInput from '@/app/ui/guest-count-input';
+import { BedroomCountInput, PricePerNightInput } from '@/app/ui/positive-number-combobox';
 
 const CATEGORIES = ['Cabaña', 'Casa', 'Apartamento', 'Finca', 'Habitación'] as const;
 
@@ -189,9 +191,9 @@ export default function AdminDashboardClient({
     formData.append('description', formDescription);
     formData.append('category', formCategory);
     formData.append('location', formLocation);
-    formData.append('price', formPrice.toString());
-    formData.append('capacity', formCapacity.toString());
-    formData.append('bedrooms', formBedrooms.toString());
+    formData.append('price', Math.max(1, formPrice).toString());
+    formData.append('capacity', Math.max(1, formCapacity).toString());
+    formData.append('bedrooms', Math.max(1, formBedrooms).toString());
     formData.append('bathrooms', formBathrooms.toString());
     formData.append('useDefaultImage', useDefaultImage.toString());
     if (!useDefaultImage && formImage) {
@@ -370,15 +372,15 @@ export default function AdminDashboardClient({
               <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                 <div className="col-span-2">
                   <label className="block text-xs font-bold text-slate-600">Precio / Noche *</label>
-                  <input type="number" required value={formPrice} onChange={e => setFormPrice(Number(e.target.value))} className="w-full px-3 py-2 border rounded-xl text-xs" />
+                  <PricePerNightInput value={formPrice} onChange={setFormPrice} />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600">Huéspedes *</label>
-                  <input type="number" required value={formCapacity} onChange={e => setFormCapacity(Number(e.target.value))} className="w-full px-3 py-2 border rounded-xl text-xs" />
+                  <GuestCountInput value={formCapacity} onChange={setFormCapacity} />
                 </div>
                 <div>
                   <label className="block text-xs font-bold text-slate-600">Habitaciones *</label>
-                  <input type="number" required value={formBedrooms} onChange={e => setFormBedrooms(Number(e.target.value))} className="w-full px-3 py-2 border rounded-xl text-xs" />
+                  <BedroomCountInput value={formBedrooms} onChange={setFormBedrooms} />
                 </div>
               </div>
 

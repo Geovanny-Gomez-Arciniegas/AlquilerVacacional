@@ -43,7 +43,7 @@ function WelcomeBannerContent() {
 
     const timer = setTimeout(() => {
       handleDismiss();
-    }, 40000);
+    }, 4000);
 
     return () => clearTimeout(timer);
   }, [visible, searchParams, pathname]);
