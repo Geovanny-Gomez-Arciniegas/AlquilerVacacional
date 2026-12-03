@@ -36,42 +36,46 @@ export default function Header({ user }: HeaderProps) {
 
   return (
     <nav className="sticky top-0 z-50 w-full bg-white/85 backdrop-blur-md border-b border-slate-100 shadow-sm transition-all duration-300">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex flex-wrap justify-between items-center gap-y-2 gap-x-3 py-2.5 sm:py-0 sm:min-h-16">
           {/* Logo y Nombre */}
           <Link href="/" className="flex items-center gap-1.5 sm:gap-2 group shrink-0">
-            <img src="/logo-horizontal.svg" alt="EcoBooking Logo" className="h-6 sm:h-10 md:h-16" />
+            <img
+              src="/logo-horizontal.svg"
+              alt="EcoBooking Logo"
+              className="h-7 sm:h-9 md:h-10 w-auto max-w-[140px] sm:max-w-none"
+            />
           </Link>
 
           {/* Buscador / Ubicación Estilizado */}
-          <div className="hidden lg:flex items-center gap-2 px-4 py-2 bg-slate-50 border border-slate-100 rounded-full text-slate-600 text-xs font-medium hover:bg-slate-100/70 transition-all cursor-pointer">
+          <div className="hidden xl:flex items-center gap-2 px-4 py-2 bg-slate-50 border border-slate-100 rounded-full text-slate-600 text-xs font-medium hover:bg-slate-100/70 transition-all cursor-pointer">
             <GlobeAmericasIcon className="w-4 h-4 text-emerald-500 animate-spin-slow" />
             <span>Explorando alojamientos en Santa Marta, CO</span>
           </div>
 
           {/* Menú de Acceso / Dashboard / Mis Reservas / Login / Salir */}
-          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 sm:gap-2 lg:gap-3 w-full sm:w-auto">
             {!isLoggedIn ? (
               <Link
                 href="/login"
                 className={clsx(
-                  "flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-full border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-sm hover:border-slate-300 transition-all whitespace-nowrap",
+                  "flex items-center gap-1 px-2.5 lg:px-3.5 py-1.5 lg:py-2 text-xs lg:text-sm font-semibold rounded-full border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-sm hover:border-slate-300 transition-all whitespace-nowrap",
                   {
                     "bg-slate-900 border-slate-900 text-white font-bold": pathname === '/login'
                   }
                 )}
               >
-                <UserCircleIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-emerald-600" />
+                <UserCircleIcon className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-emerald-600" />
                 <span>Ingresar</span>
               </Link>
             ) : (
               <form action={async () => { await logoutUser(); }}>
                 <button
                   type="submit"
-                  className="flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-full border border-rose-200 text-rose-700 bg-rose-50/50 hover:bg-rose-100/60 shadow-sm transition-all whitespace-nowrap"
+                  className="flex items-center gap-1 px-2.5 lg:px-3.5 py-1.5 lg:py-2 text-xs lg:text-sm font-semibold rounded-full border border-rose-200 text-rose-700 bg-rose-50/50 hover:bg-rose-100/60 shadow-sm transition-all whitespace-nowrap"
                 >
-                  <ArrowRightOnRectangleIcon className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-rose-600" />
-                  <span className="hidden sm:inline">Salir</span>
+                  <ArrowRightOnRectangleIcon className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-rose-600" />
+                  <span className="hidden md:inline">Salir</span>
                 </button>
               </form>
             )}
@@ -79,39 +83,39 @@ export default function Header({ user }: HeaderProps) {
             <Link
               href="/mis-reservas"
               className={clsx(
-                "flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-semibold rounded-full border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-sm hover:border-slate-300 transition-all whitespace-nowrap",
+                "flex items-center gap-1 px-2.5 lg:px-3.5 py-1.5 lg:py-2 text-xs lg:text-sm font-semibold rounded-full border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-sm hover:border-slate-300 transition-all whitespace-nowrap",
                 {
                   "bg-emerald-50 border-emerald-300 text-emerald-800 font-bold": pathname === '/mis-reservas'
                 }
               )}
             >
-              <span><span className="hidden sm:inline">Mis </span>Reservas</span>
+              <span><span className="hidden md:inline">Mis </span>Reservas</span>
             </Link>
 
             <Link
               href="/host"
               onClick={handleHostClick}
               className={clsx(
-                "flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-bold rounded-full border border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100/60 shadow-sm transition-all whitespace-nowrap",
+                "flex items-center gap-1 px-2.5 lg:px-3.5 py-1.5 lg:py-2 text-xs lg:text-sm font-bold rounded-full border border-emerald-200 text-emerald-700 bg-emerald-50/50 hover:bg-emerald-100/60 shadow-sm transition-all whitespace-nowrap",
                 {
                   "bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700": pathname === '/host'
                 }
               )}
             >
-              <span>🔑 <span className="hidden sm:inline">Modo </span>Anfitrión</span>
+              <span>🔑 <span className="hidden md:inline">Modo </span>Anfitrión</span>
             </Link>
 
             {user?.role === 'admin' && (
               <Link
                 href="/admin"
                 className={clsx(
-                  "flex items-center gap-1 px-2.5 sm:px-3.5 py-1.5 sm:py-2 text-xs sm:text-sm font-bold rounded-full border border-rose-200 text-rose-700 bg-rose-50/50 hover:bg-rose-100/60 shadow-sm transition-all whitespace-nowrap",
+                  "flex items-center gap-1 px-2.5 lg:px-3.5 py-1.5 lg:py-2 text-xs lg:text-sm font-bold rounded-full border border-rose-200 text-rose-700 bg-rose-50/50 hover:bg-rose-100/60 shadow-sm transition-all whitespace-nowrap",
                   {
                     "bg-rose-600 text-white border-rose-600 hover:bg-rose-700": pathname === '/admin'
                   }
                 )}
               >
-                <span>🛡️ <span className="hidden sm:inline">Panel </span>Admin</span>
+                <span>🛡️ <span className="hidden md:inline">Panel </span>Admin</span>
               </Link>
             )}
           </div>
