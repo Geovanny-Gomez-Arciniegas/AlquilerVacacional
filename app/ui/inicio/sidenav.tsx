@@ -1,8 +1,20 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
-import NavLinks from '@/app/ui/inicio/nav-links';
-import { Squares2X2Icon, ArrowRightOnRectangleIcon, ArrowLeftOnRectangleIcon, ShieldCheckIcon, HomeModernIcon, UserIcon, SunIcon, MoonIcon } from '@heroicons/react/24/outline';
+import { usePathname } from 'next/navigation';
+import NavLinks, { categoryLinks } from '@/app/ui/inicio/nav-links';
+import {
+  Squares2X2Icon,
+  ArrowRightOnRectangleIcon,
+  ArrowLeftOnRectangleIcon,
+  ShieldCheckIcon,
+  HomeModernIcon,
+  UserIcon,
+  SunIcon,
+  MoonIcon,
+  ChevronDownIcon,
+} from '@heroicons/react/24/outline';
 import UserAvatar from '@/app/ui/inicio/UserAvatar';
 import { logoutUser } from '@/app/lib/actions';
 
@@ -16,6 +28,11 @@ interface SideNavProps {
 
 export default function SideNav({ user }: SideNavProps) {
   const isLoggedIn = !!user;
+  const pathname = usePathname();
+  const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
+
+  const activeCategory =
+    categoryLinks.find((link) => link.href === pathname)?.name || 'Todas';
 
   // Formato y estilos para el badge de rol
   const getRoleBadge = (role?: string | null) => {
@@ -48,15 +65,46 @@ export default function SideNav({ user }: SideNavProps) {
     <div className="bg-white/80 dark:bg-slate-800/80 backdrop-blur-sm border border-slate-100 dark:border-slate-600 rounded-2xl p-4 shadow-sm dark:shadow-slate-900/50 flex flex-col gap-4">
       {/* Sección Superior: Categorías */}
       <div>
-        <div className="flex items-center gap-2 mb-3 pb-2 border-b border-slate-100">
+        {/* Botón desplegable solo en móvil */}
+        <button
+          type="button"
+          onClick={() => setIsCategoriesOpen((prev) => !prev)}
+          aria-expanded={isCategoriesOpen}
+          className="md:hidden w-full flex items-center justify-between gap-2 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-700/50 border border-slate-200/80 dark:border-slate-600 text-left transition-colors hover:bg-slate-100/80 dark:hover:bg-slate-700"
+        >
+          <div className="flex items-center gap-2 min-w-0">
+            <Squares2X2Icon className="w-5 h-5 text-emerald-500 shrink-0" />
+            <span className="text-sm font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wider">
+              Categorías
+            </span>
+            <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/40 border border-emerald-200/70 dark:border-emerald-700/50 px-2 py-0.5 rounded-full truncate">
+              {activeCategory}
+            </span>
+          </div>
+          <ChevronDownIcon
+            className={`w-5 h-5 text-slate-500 dark:text-slate-300 shrink-0 transition-transform duration-200 ${
+              isCategoriesOpen ? 'rotate-180' : ''
+            }`}
+          />
+        </button>
+
+        {/* Encabezado fijo en escritorio */}
+        <div className="hidden md:flex items-center gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-700">
           <Squares2X2Icon className="w-5 h-5 text-emerald-500" />
-          <h2 className="text-sm font-bold text-slate-800 uppercase tracking-wider">
+          <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wider">
             Categorías
           </h2>
         </div>
-        
-        <div className="flex flex-row overflow-x-auto gap-2 md:flex-col md:overflow-visible pb-2 md:pb-0 scrollbar-none">
-          <NavLinks />
+
+        {/* Lista de categorías: desplegable en móvil, siempre visible en escritorio */}
+        <div
+          className={`${
+            isCategoriesOpen
+              ? 'flex mt-2 pt-2 border-t border-slate-100 dark:border-slate-700'
+              : 'hidden'
+          } flex-col gap-1.5 md:flex md:mt-0 md:pt-0 md:border-0 md:gap-2`}
+        >
+          <NavLinks onSelect={() => setIsCategoriesOpen(false)} />
         </div>
       </div>
 
