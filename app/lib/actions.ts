@@ -19,9 +19,9 @@ export async function createProperty(formData: FormData, hostId: string) {
   const description = formData.get('description') as string;
   const category = formData.get('category') as string;
   const location = formData.get('location') as string;
-  const price = Number(formData.get('price'));
-  const capacity = Number(formData.get('capacity'));
-  const bedrooms = Number(formData.get('bedrooms'));
+  const price = Math.max(1, Math.floor(Number(formData.get('price')) || 1));
+  const capacity = Math.max(1, Math.floor(Number(formData.get('capacity')) || 1));
+  const bedrooms = Math.max(1, Math.floor(Number(formData.get('bedrooms')) || 1));
   const bathrooms = Number(formData.get('bathrooms'));
   const amenities = formData.getAll('amenities') as string[];
   const useDefaultImage = formData.get('useDefaultImage') === 'true';
@@ -71,9 +71,9 @@ export async function updateProperty(id: string, formData: FormData) {
   const description = formData.get('description') as string;
   const category = formData.get('category') as string;
   const location = formData.get('location') as string;
-  const price = Number(formData.get('price'));
-  const capacity = Number(formData.get('capacity'));
-  const bedrooms = Number(formData.get('bedrooms'));
+  const price = Math.max(1, Math.floor(Number(formData.get('price')) || 1));
+  const capacity = Math.max(1, Math.floor(Number(formData.get('capacity')) || 1));
+  const bedrooms = Math.max(1, Math.floor(Number(formData.get('bedrooms')) || 1));
   const bathrooms = Number(formData.get('bathrooms'));
   const amenities = formData.getAll('amenities') as string[];
   const useDefaultImage = formData.get('useDefaultImage') === 'true';
