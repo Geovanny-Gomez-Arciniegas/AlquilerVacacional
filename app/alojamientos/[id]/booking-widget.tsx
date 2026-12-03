@@ -3,7 +3,12 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { createBooking } from '@/app/lib/actions';
-import { formatDateSpanish } from '@/app/lib/utils';
+import {
+  formatDateSpanish,
+  getLocalTodayDateString,
+  addDaysToDateString,
+  getNightsBetween,
+} from '@/app/lib/utils';
 import { CheckCircleIcon, CalendarIcon, UserGroupIcon } from '@heroicons/react/24/outline';
 
 interface BookingWidgetProps {
@@ -15,34 +20,47 @@ interface BookingWidgetProps {
 
 export default function BookingWidget({ propertyId, pricePerNight, maxGuests, isLoggedIn = false }: BookingWidgetProps) {
   const router = useRouter();
-  
-  // Fechas por defecto: mañana a 3 días después
-  const today = new Date();
-  const tomorrow = new Date(today);
-  tomorrow.setDate(today.getDate() + 1);
-  const nextThreeDays = new Date(tomorrow);
-  nextThreeDays.setDate(tomorrow.getDate() + 3);
 
-  const formatDateForInput = (d: Date) => d.toISOString().split('T')[0];
+  // Fecha mínima de check-in: hoy (en hora local)
+  const todayStr = getLocalTodayDateString();
+  const defaultStart = addDaysToDateString(todayStr, 1);
+  const defaultEnd = addDaysToDateString(defaultStart, 3);
 
-  const [startDate, setStartDate] = useState(formatDateForInput(tomorrow));
-  const [endDate, setEndDate] = useState(formatDateForInput(nextThreeDays));
+  const [startDate, setStartDate] = useState(defaultStart);
+  const [endDate, setEndDate] = useState(defaultEnd);
   const [guests, setGuests] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Calcular número de noches
-  const calculateNights = () => {
-    if (!startDate || !endDate) return 0;
-    const start = new Date(startDate);
-    const end = new Date(endDate);
-    const diffTime = end.getTime() - start.getTime();
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
-    return diffDays > 0 ? diffDays : 0;
+  // La fecha mínima de check-out siempre es al menos 1 día mayor a check-in (o mañana si check-in está vacío)
+  const minEndDate = addDaysToDateString(startDate || todayStr, 1);
+
+  const handleStartDateChange = (value: string) => {
+    if (!value) {
+      setStartDate('');
+      return;
+    }
+    const validStart = value < todayStr ? todayStr : value;
+    setStartDate(validStart);
+
+    const nextMinEnd = addDaysToDateString(validStart, 1);
+    if (!endDate || endDate < nextMinEnd) {
+      setEndDate(nextMinEnd);
+    }
   };
 
-  const nights = calculateNights();
+  const handleEndDateChange = (value: string) => {
+    if (!value) {
+      setEndDate('');
+      return;
+    }
+    const validEnd = value < minEndDate ? minEndDate : value;
+    setEndDate(validEnd);
+  };
+
+  // Calcular número de noches
+  const nights = getNightsBetween(startDate, endDate);
   const subtotal = nights * pricePerNight;
   const ecoFee = Math.round(subtotal * 0.05); // 5% tarifa ecológica de servicio
   const totalPrice = subtotal + ecoFee;
@@ -64,8 +82,13 @@ export default function BookingWidget({ propertyId, pricePerNight, maxGuests, is
       return;
     }
 
+    if (!startDate || startDate < todayStr) {
+      setErrorMsg('La fecha de llegada no puede ser anterior al día de hoy.');
+      return;
+    }
+
     if (nights <= 0) {
-      setErrorMsg('La fecha de salida debe ser posterior a la de llegada.');
+      setErrorMsg('La fecha de salida debe ser al menos un día posterior a la de llegada.');
       return;
     }
     setErrorMsg('');
@@ -145,8 +168,8 @@ export default function BookingWidget({ propertyId, pricePerNight, maxGuests, is
               <input
                 type="date"
                 value={startDate}
-                min={formatDateForInput(today)}
-                onChange={(e) => setStartDate(e.target.value)}
+                min={todayStr}
+                onChange={(e) => handleStartDateChange(e.target.value)}
                 className="w-full bg-transparent text-xs font-semibold text-slate-800 mt-1 focus:outline-none cursor-pointer"
                 required
               />
@@ -156,8 +179,8 @@ export default function BookingWidget({ propertyId, pricePerNight, maxGuests, is
               <input
                 type="date"
                 value={endDate}
-                min={startDate || formatDateForInput(today)}
-                onChange={(e) => setEndDate(e.target.value)}
+                min={minEndDate}
+                onChange={(e) => handleEndDateChange(e.target.value)}
                 className="w-full bg-transparent text-xs font-semibold text-slate-800 mt-1 focus:outline-none cursor-pointer"
                 required
               />

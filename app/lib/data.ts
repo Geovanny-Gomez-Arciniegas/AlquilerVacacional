@@ -220,8 +220,13 @@ export async function fetchPropertiesPages(
 
 
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function fetchPropertyById(id: string) {
   noStore();
+  if (!id || !UUID_REGEX.test(id)) {
+    return null;
+  }
   try {
     const propertyData = await sql`
       SELECT 
@@ -434,6 +439,9 @@ export async function getUser(email: string) {
 
 export async function fetchPropertyReviews(propertyId: string) {
   noStore();
+  if (!propertyId || !UUID_REGEX.test(propertyId)) {
+    return [];
+  }
   try {
     const data = await sql<ReviewWithGuest>`
       SELECT 
@@ -462,10 +470,15 @@ export async function fetchPropertyReviews(propertyId: string) {
 
 export async function fetchGuestBookings(guestId: string) {
   noStore();
+  if (!guestId || !UUID_REGEX.test(guestId)) {
+    return [];
+  }
   try {
     const data = await sql<FormattedBooking>`
       SELECT 
-        b.id, 
+        b.id,
+        b.property_id,
+        b.guest_id,
         b.start_date, 
         b.end_date, 
         b.total_price, 
@@ -475,17 +488,22 @@ export async function fetchGuestBookings(guestId: string) {
         p.city AS property_city,
         u.name AS guest_name,
         u.email AS guest_email,
-        i.url AS property_image
+        (
+          SELECT i.url
+          FROM images i
+          WHERE i.property_id = p.id
+          ORDER BY i.is_primary DESC, i.created_at ASC
+          LIMIT 1
+        ) AS property_image
       FROM bookings b
       JOIN properties p ON b.property_id = p.id
       JOIN users u ON b.guest_id = u.id
-      LEFT JOIN images i ON p.id = i.property_id AND i.is_primary = true
       WHERE b.guest_id = ${guestId}
       ORDER BY b.created_at DESC
     `;
     return data.rows;
   } catch (error) {
-    console.error('Database Error:', error);
+    console.error('Database Error in fetchGuestBookings:', error);
     throw new Error('Failed to fetch guest bookings.');
   }
 }

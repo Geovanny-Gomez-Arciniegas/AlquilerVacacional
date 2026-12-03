@@ -22,12 +22,13 @@ export default function GuestBookingsClient({ bookings }: GuestBookingsClientPro
   const [cancellingId, setCancellingId] = useState<string | null>(null);
 
   const formatPrice = (val: number) => {
+    const numericVal = Number(val);
     return new Intl.NumberFormat('es-CO', {
       style: 'currency',
       currency: 'COP',
       minimumFractionDigits: 0,
       maximumFractionDigits: 0
-    }).format(val);
+    }).format(Number.isFinite(numericVal) ? numericVal : 0);
   };
 
   const formatDate = (dateStr: string) => {
@@ -125,12 +126,14 @@ export default function GuestBookingsClient({ bookings }: GuestBookingsClientPro
                     <div className="text-lg font-black text-emerald-600">{formatPrice(b.total_price)}</div>
                   </div>
                   <div className="flex items-center gap-2 w-full sm:w-auto">
-                    <Link
-                      href={`/alojamientos/${b.property_id}`}
-                      className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors"
-                    >
-                      Ver propiedad
-                    </Link>
+                    {b.property_id && (
+                      <Link
+                        href={`/alojamientos/${b.property_id}`}
+                        className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-bold transition-colors"
+                      >
+                        Ver propiedad
+                      </Link>
+                    )}
                     <button
                       onClick={() => handleCancel(b.id)}
                       disabled={cancellingId === b.id}
