@@ -33,6 +33,45 @@ export const formatDateSpanish = (dateStr: string) => {
   return formatDateToLocal(dateStr, 'es-ES');
 };
 
+export const getLocalTodayDateString = () => {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const day = String(now.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+export const addDaysToDateString = (dateStr: string, days: number) => {
+  if (!dateStr) return '';
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return '';
+  const [year, month, day] = parts;
+  const date = new Date(year, month - 1, day);
+  date.setDate(date.getDate() + days);
+  const y = date.getFullYear();
+  const m = String(date.getMonth() + 1).padStart(2, '0');
+  const d = String(date.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+export const getNightsBetween = (startStr: string, endStr: string) => {
+  if (!startStr || !endStr) return 0;
+  const startParts = startStr.split('-').map(Number);
+  const endParts = endStr.split('-').map(Number);
+  if (
+    startParts.length !== 3 ||
+    endParts.length !== 3 ||
+    startParts.some(Number.isNaN) ||
+    endParts.some(Number.isNaN)
+  ) {
+    return 0;
+  }
+  const startUtc = Date.UTC(startParts[0], startParts[1] - 1, startParts[2]);
+  const endUtc = Date.UTC(endParts[0], endParts[1] - 1, endParts[2]);
+  const diffDays = Math.round((endUtc - startUtc) / (1000 * 60 * 60 * 24));
+  return diffDays > 0 ? diffDays : 0;
+};
+
 
 export const generateYAxis = (revenue: Revenue[]) => {
   // Calculate what labels we need to display on the y-axis

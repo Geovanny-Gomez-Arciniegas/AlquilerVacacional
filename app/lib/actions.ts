@@ -210,6 +210,14 @@ export async function createBooking(formData: FormData) {
   const totalPrice = Number(formData.get('totalPrice'));
   let guestId = formData.get('guestId') as string;
 
+  const bogotaToday = new Intl.DateTimeFormat('en-CA', {
+    timeZone: 'America/Bogota',
+  }).format(new Date());
+
+  if (!startDate || !endDate || startDate < bogotaToday || endDate <= startDate) {
+    throw new Error('Fechas de reserva inválidas.');
+  }
+
   if (!guestId) {
     const session = await auth();
     if (session?.user?.email) {

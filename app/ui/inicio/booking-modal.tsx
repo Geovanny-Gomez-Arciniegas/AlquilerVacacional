@@ -4,6 +4,11 @@ import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { PropertyWithPrimaryImage } from '@/app/lib/definitions';
 import { createBooking } from '@/app/lib/actions';
+import {
+  getLocalTodayDateString,
+  addDaysToDateString,
+  getNightsBetween,
+} from '@/app/lib/utils';
 import { 
   XMarkIcon, 
   CalendarDaysIcon, 
@@ -29,43 +34,61 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
   const [confirmationCode, setConfirmationCode] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
 
-  // Pre-cargar fechas por defecto (mañana y pasado mañana)
+  const todayStr = getLocalTodayDateString();
+  const minCheckOut = addDaysToDateString(checkIn || todayStr, 1);
+
+  // Pre-cargar fechas por defecto (mañana y 2 noches después)
   useEffect(() => {
     if (isOpen) {
-      const today = new Date();
-      const tomorrow = new Date(today);
-      tomorrow.setDate(today.getDate() + 1);
-      const dayAfter = new Date(today);
-      dayAfter.setDate(today.getDate() + 3);
+      const currentToday = getLocalTodayDateString();
+      const tomorrowStr = addDaysToDateString(currentToday, 1);
+      const dayAfterStr = addDaysToDateString(currentToday, 3);
 
-      setCheckIn(tomorrow.toISOString().split('T')[0]);
-      setCheckOut(dayAfter.toISOString().split('T')[0]);
+      setCheckIn(tomorrowStr);
+      setCheckOut(dayAfterStr);
       setGuests(1);
       setIsConfirmed(false);
       setErrorMsg('');
     }
   }, [isOpen]);
 
+  const handleCheckInChange = (value: string) => {
+    if (!value) {
+      setCheckIn('');
+      return;
+    }
+    const validCheckIn = value < todayStr ? todayStr : value;
+    setCheckIn(validCheckIn);
+
+    const nextMinCheckOut = addDaysToDateString(validCheckIn, 1);
+    if (!checkOut || checkOut < nextMinCheckOut) {
+      setCheckOut(nextMinCheckOut);
+    }
+  };
+
+  const handleCheckOutChange = (value: string) => {
+    if (!value) {
+      setCheckOut('');
+      return;
+    }
+    const validCheckOut = value < minCheckOut ? minCheckOut : value;
+    setCheckOut(validCheckOut);
+  };
+
   if (!isOpen) return null;
 
   // Calcular noches y montos
-  let nights = 0;
+  const nights = getNightsBetween(checkIn, checkOut);
   let subtotal = 0;
   let cleaningFee = 0;
   let serviceFee = 0;
   let total = 0;
 
-  if (checkIn && checkOut) {
-    const d1 = new Date(checkIn);
-    const d2 = new Date(checkOut);
-    const timeDiff = d2.getTime() - d1.getTime();
-    if (timeDiff > 0) {
-      nights = Math.ceil(timeDiff / (1000 * 3600 * 24));
-      subtotal = property.price_per_night * nights;
-      cleaningFee = Math.round(property.price_per_night * 0.15); // 15% tarifa fija de limpieza
-      serviceFee = Math.round(subtotal * 0.08); // 8% de comisión de servicio
-      total = subtotal + cleaningFee + serviceFee;
-    }
+  if (nights > 0) {
+    subtotal = property.price_per_night * nights;
+    cleaningFee = Math.round(property.price_per_night * 0.15); // 15% tarifa fija de limpieza
+    serviceFee = Math.round(subtotal * 0.08); // 8% de comisión de servicio
+    total = subtotal + cleaningFee + serviceFee;
   }
 
   const handleBook = async (e: React.FormEvent) => {
@@ -76,8 +99,13 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
       return;
     }
 
+    if (!checkIn || checkIn < todayStr) {
+      setErrorMsg('La fecha de entrada no puede ser anterior al día de hoy.');
+      return;
+    }
+
     if (nights <= 0) {
-      setErrorMsg('La fecha de salida debe ser posterior a la de entrada.');
+      setErrorMsg('La fecha de salida debe ser al menos un día posterior a la de entrada.');
       return;
     }
 
@@ -180,8 +208,8 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                     type="date"
                     required
                     value={checkIn}
-                    onChange={(e) => setCheckIn(e.target.value)}
-                    min={new Date().toISOString().split('T')[0]}
+                    onChange={(e) => handleCheckInChange(e.target.value)}
+                    min={todayStr}
                     className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-slate-700"
                   />
                 </div>
@@ -194,8 +222,8 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                     type="date"
                     required
                     value={checkOut}
-                    onChange={(e) => setCheckOut(e.target.value)}
-                    min={checkIn || new Date().toISOString().split('T')[0]}
+                    onChange={(e) => handleCheckOutChange(e.target.value)}
+                    min={minCheckOut}
                     className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-slate-700"
                   />
                 </div>

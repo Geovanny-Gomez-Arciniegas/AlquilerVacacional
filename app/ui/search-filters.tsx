@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { useSearchParams, usePathname, useRouter } from 'next/navigation';
 import { useDebouncedCallback } from 'use-debounce';
+import { getLocalTodayDateString, addDaysToDateString } from '@/app/lib/utils';
 import {
   MagnifyingGlassIcon,
   AdjustmentsHorizontalIcon,
@@ -74,10 +75,21 @@ export default function SearchFilters() {
     updateURLParams({ query: term });
   };
 
+  const todayStr = getLocalTodayDateString();
+  const minEndDate = addDaysToDateString(startDate || todayStr, 1);
+
   const handleDateChange = (start: string, end: string) => {
-    setStartDate(start);
-    setEndDate(end);
-    updateURLParams({ startDate: start, endDate: end });
+    const validStart = start && start < todayStr ? todayStr : start;
+    const nextMinEnd = addDaysToDateString(validStart || todayStr, 1);
+    let validEnd = end;
+
+    if (validEnd && validEnd < nextMinEnd) {
+      validEnd = nextMinEnd;
+    }
+
+    setStartDate(validStart);
+    setEndDate(validEnd);
+    updateURLParams({ startDate: validStart, endDate: validEnd });
   };
 
   const handleGuestsChange = (g: number) => {
@@ -155,6 +167,7 @@ export default function SearchFilters() {
             <input
               type="date"
               value={startDate}
+              min={todayStr}
               onChange={(e) => handleDateChange(e.target.value, endDate)}
               className="bg-transparent text-[11px] font-bold text-slate-700 focus:outline-none cursor-pointer"
             />
@@ -162,7 +175,7 @@ export default function SearchFilters() {
             <input
               type="date"
               value={endDate}
-              min={startDate}
+              min={minEndDate}
               onChange={(e) => handleDateChange(startDate, e.target.value)}
               className="bg-transparent text-[11px] font-bold text-slate-700 focus:outline-none cursor-pointer"
             />
