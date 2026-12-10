@@ -19,6 +19,9 @@ export type Property = {
   description: string;
   city: string;
   country: string;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   category: string;
   price_per_night: number;
   weekend_price?: number | null;

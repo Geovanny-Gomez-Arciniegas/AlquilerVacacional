@@ -156,6 +156,17 @@ export default async function PropertyPage({ params }: { params: { id: string } 
             title={property.title}
             city={property.city}
             propertyId={property.id}
+            address={property.address}
+            latitude={
+              property.latitude !== null && property.latitude !== undefined
+                ? Number(property.latitude)
+                : null
+            }
+            longitude={
+              property.longitude !== null && property.longitude !== undefined
+                ? Number(property.longitude)
+                : null
+            }
           />
           
         </div>

@@ -49,11 +49,26 @@ export async function createProperty(formData: FormData, hostId: string) {
 
   const city = location;
   const country = 'Colombia'; // Default para simplificar
+  const rawAddress = (formData.get('address') as string) || '';
+  const address = rawAddress.trim() || null;
+  const rawLat = formData.get('latitude');
+  const rawLng = formData.get('longitude');
+  const parsedLat = rawLat !== null && rawLat !== '' ? Number(rawLat) : null;
+  const parsedLng = rawLng !== null && rawLng !== '' ? Number(rawLng) : null;
+  const latitude =
+    parsedLat !== null && Number.isFinite(parsedLat) && parsedLat >= -90 && parsedLat <= 90
+      ? parsedLat
+      : null;
+  const longitude =
+    parsedLng !== null && Number.isFinite(parsedLng) && parsedLng >= -180 && parsedLng <= 180
+      ? parsedLng
+      : null;
 
   try {
+    await ensureDynamicPricingSchema();
     const insertedProperty = await sql`
-      INSERT INTO properties (host_id, title, description, city, country, category, price_per_night, max_guests, bedrooms, bathrooms, amenities, rating)
-      VALUES (${hostId}, ${title}, ${description}, ${city}, ${country}, ${category}, ${price}, ${capacity}, ${bedrooms}, ${bathrooms}, ${`{${amenities.join(',')}}`}, 5.0)
+      INSERT INTO properties (host_id, title, description, city, country, address, latitude, longitude, category, price_per_night, max_guests, bedrooms, bathrooms, amenities, rating)
+      VALUES (${hostId}, ${title}, ${description}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${capacity}, ${bedrooms}, ${bathrooms}, ${`{${amenities.join(',')}}`}, 5.0)
       RETURNING id
     `;
 
@@ -101,8 +116,23 @@ export async function updateProperty(id: string, formData: FormData) {
 
   const city = location;
   const country = 'Colombia'; // Default para simplificar
+  const rawAddress = (formData.get('address') as string) || '';
+  const address = rawAddress.trim() || null;
+  const rawLat = formData.get('latitude');
+  const rawLng = formData.get('longitude');
+  const parsedLat = rawLat !== null && rawLat !== '' ? Number(rawLat) : null;
+  const parsedLng = rawLng !== null && rawLng !== '' ? Number(rawLng) : null;
+  const latitude =
+    parsedLat !== null && Number.isFinite(parsedLat) && parsedLat >= -90 && parsedLat <= 90
+      ? parsedLat
+      : null;
+  const longitude =
+    parsedLng !== null && Number.isFinite(parsedLng) && parsedLng >= -180 && parsedLng <= 180
+      ? parsedLng
+      : null;
 
   try {
+    await ensureDynamicPricingSchema();
     await sql`
       UPDATE properties
       SET 
@@ -110,6 +140,9 @@ export async function updateProperty(id: string, formData: FormData) {
         description = ${description},
         city = ${city},
         country = ${country},
+        address = ${address},
+        latitude = ${latitude},
+        longitude = ${longitude},
         category = ${category},
         price_per_night = ${price},
         max_guests = ${capacity},

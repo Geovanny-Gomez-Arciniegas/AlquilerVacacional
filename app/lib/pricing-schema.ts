@@ -19,7 +19,10 @@ export async function ensureDynamicPricingSchema(): Promise<void> {
           ADD COLUMN IF NOT EXISTS min_price_floor DECIMAL(10, 2),
           ADD COLUMN IF NOT EXISTS max_price_ceiling DECIMAL(10, 2),
           ADD COLUMN IF NOT EXISTS min_nights_default INT NOT NULL DEFAULT 1,
-          ADD COLUMN IF NOT EXISTS timezone VARCHAR(50) NOT NULL DEFAULT 'America/Bogota'
+          ADD COLUMN IF NOT EXISTS timezone VARCHAR(50) NOT NULL DEFAULT 'America/Bogota',
+          ADD COLUMN IF NOT EXISTS address VARCHAR(255),
+          ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION,
+          ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION
       `;
 
       await sql`

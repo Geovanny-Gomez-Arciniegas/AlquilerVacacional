@@ -22,6 +22,7 @@ import {
   PricePerNightInput,
 } from '@/app/ui/positive-number-combobox';
 import PricingManagerModal from './pricing-manager-modal';
+import LocationPicker from '@/app/ui/map/location-picker';
 
 const CATEGORIES = ['Cabaña', 'Casa', 'Apartamento', 'Finca', 'Habitación'] as const;
 
@@ -39,6 +40,9 @@ export type HostProperty = {
   title: string;
   city: string;
   country: string;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   category: string;
   price_per_night: number;
   max_guests: number;
@@ -91,6 +95,9 @@ export default function DashboardClient({
   const [formCategory, setFormCategory] = useState<typeof CATEGORIES[number]>('Cabaña');
   const [formDescription, setFormDescription] = useState('');
   const [formLocation, setFormLocation] = useState('');
+  const [formAddress, setFormAddress] = useState('');
+  const [formLatitude, setFormLatitude] = useState<number | null>(null);
+  const [formLongitude, setFormLongitude] = useState<number | null>(null);
   const [formPrice, setFormPrice] = useState(250000);
   const [formCapacity, setFormCapacity] = useState(4);
   const [formBedrooms, setFormBedrooms] = useState(2);
@@ -115,6 +122,9 @@ export default function DashboardClient({
     setFormCategory('Cabaña');
     setFormDescription('');
     setFormLocation('Santa Marta');
+    setFormAddress('');
+    setFormLatitude(null);
+    setFormLongitude(null);
     setFormPrice(250000);
     setFormCapacity(4);
     setFormBedrooms(2);
@@ -132,6 +142,13 @@ export default function DashboardClient({
     setFormCategory(property.category as typeof CATEGORIES[number] || 'Cabaña');
     setFormDescription(property.description);
     setFormLocation(property.city);
+    setFormAddress(property.address || '');
+    setFormLatitude(
+      property.latitude !== null && property.latitude !== undefined ? Number(property.latitude) : null
+    );
+    setFormLongitude(
+      property.longitude !== null && property.longitude !== undefined ? Number(property.longitude) : null
+    );
     setFormPrice(property.price_per_night);
     setFormCapacity(property.max_guests);
     setFormBedrooms(property.bedrooms);
@@ -265,6 +282,9 @@ export default function DashboardClient({
     formData.append('description', formDescription);
     formData.append('category', formCategory);
     formData.append('location', formLocation);
+    if (formAddress.trim()) formData.append('address', formAddress.trim());
+    if (formLatitude !== null) formData.append('latitude', formLatitude.toString());
+    if (formLongitude !== null) formData.append('longitude', formLongitude.toString());
     formData.append('price', Math.max(1, formPrice).toString());
     formData.append('capacity', Math.max(1, formCapacity).toString());
     formData.append('bedrooms', Math.max(1, formBedrooms).toString());
@@ -583,6 +603,19 @@ export default function DashboardClient({
 
                 <label className="block text-xs font-bold text-slate-600">Descripción *</label>
                 <textarea required rows={3} value={formDescription} onChange={e => setFormDescription(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs" />
+
+                <LocationPicker
+                  key={editingProperty?.id || 'new-property-map'}
+                  latitude={formLatitude}
+                  longitude={formLongitude}
+                  address={formAddress}
+                  city={formLocation}
+                  onChange={({ lat, lng }) => {
+                    setFormLatitude(lat);
+                    setFormLongitude(lng);
+                  }}
+                  onAddressChange={setFormAddress}
+                />
               </div>
 
               <div className="space-y-4">

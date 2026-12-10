@@ -1,6 +1,5 @@
 'use client';
 
-import { useState } from 'react';
 import { MapPinIcon, MapIcon, ArrowTopRightOnSquareIcon } from '@heroicons/react/24/outline';
 import { getCoordinatesForLocation } from '@/app/lib/geolocation';
 
@@ -8,17 +7,38 @@ interface PropertyMapProps {
   title: string;
   city: string;
   propertyId: string;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
 }
 
-export default function PropertyMap({ title, city, propertyId }: PropertyMapProps) {
-  const coords = getCoordinatesForLocation(city, propertyId);
-  const [isInteractive, setIsInteractive] = useState(true);
+export default function PropertyMap({
+  title,
+  city,
+  propertyId,
+  address,
+  latitude,
+  longitude,
+}: PropertyMapProps) {
+  const hasExactCoords =
+    latitude !== null &&
+    latitude !== undefined &&
+    longitude !== null &&
+    longitude !== undefined &&
+    Number.isFinite(Number(latitude)) &&
+    Number.isFinite(Number(longitude));
+
+  const coords = hasExactCoords
+    ? { lat: Number(latitude), lng: Number(longitude) }
+    : getCoordinatesForLocation(city, propertyId);
+
+  const zoom = hasExactCoords ? 16 : 14;
 
   // URL para Google Maps Embed (con o sin API Key)
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const embedUrl = apiKey
-    ? `https://www.google.com/maps/embed/v1/place?key=${apiKey}&q=${coords.lat},${coords.lng}&zoom=14`
-    : `https://maps.google.com/maps?q=${coords.lat},${coords.lng}&z=14&output=embed`;
+    ? `https://www.google.com/maps/embed/v1/place?key=${apiKey}&q=${coords.lat},${coords.lng}&zoom=${zoom}`
+    : `https://maps.google.com/maps?q=${coords.lat},${coords.lng}&z=${zoom}&output=embed`;
 
   const directGoogleMapsUrl = `https://www.google.com/maps/search/?api=1&query=${coords.lat},${coords.lng}`;
 
@@ -30,8 +50,14 @@ export default function PropertyMap({ title, city, propertyId }: PropertyMapProp
             <MapIcon className="w-4 h-4" />
             <span>Ubicación y Entorno</span>
           </div>
-          <h3 className="text-lg font-extrabold text-slate-800">{city}, Colombia</h3>
-          <p className="text-xs text-slate-400 mt-0.5">La ubicación exacta se proporciona después de confirmar la reserva.</p>
+          <h3 className="text-lg font-extrabold text-slate-800">
+            {address ? `${address} · ${city}` : `${city}, Colombia`}
+          </h3>
+          <p className="text-xs text-slate-400 mt-0.5">
+            {hasExactCoords
+              ? 'Ubicación verificada por el anfitrión en Google Maps.'
+              : 'Ubicación aproximada de la zona. La dirección exacta se confirma al reservar.'}
+          </p>
         </div>
 
         <a
