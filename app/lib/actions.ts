@@ -354,30 +354,49 @@ export async function createReview(formData: FormData) {
 }
 
 export async function registerUser(formData: FormData) {
-  const name = formData.get('name') as string;
-  const email = formData.get('email') as string;
-  const password = formData.get('password') as string;
-  const role = (formData.get('role') as string) || 'guest';
+  const rawName = (formData.get('name') as string) || '';
+  const rawEmail = (formData.get('email') as string) || '';
+  const password = (formData.get('password') as string) || '';
+  const rawRole = (formData.get('role') as string) || 'guest';
+
+  const name = rawName.trim();
+  const email = rawEmail.trim().toLowerCase();
+  const role = rawRole === 'host' ? 'host' : 'guest';
 
   if (!name || !email || !password) {
     return { error: 'Por favor completa todos los campos obligatorios.' };
   }
 
+  if (password.length < 6) {
+    return { error: 'La contraseña debe tener al menos 6 caracteres.' };
+  }
+
   try {
-    const existingUser = await sql`SELECT id FROM users WHERE email = ${email}`;
+    const existingUser = await sql`
+      SELECT id FROM users WHERE LOWER(email) = ${email} LIMIT 1
+    `;
     if (existingUser.rows.length > 0) {
-      return { error: 'Este correo electrónico ya está registrado.' };
+      return { error: 'Este correo electrónico ya está registrado. Intenta iniciar sesión.' };
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
 
-    await sql`
+    const inserted = await sql`
       INSERT INTO users (name, email, password, role)
       VALUES (${name}, ${email}, ${hashedPassword}, ${role})
+      ON CONFLICT (email) DO NOTHING
+      RETURNING id
     `;
 
+    if (inserted.rows.length === 0) {
+      return { error: 'Este correo electrónico ya está registrado. Intenta iniciar sesión.' };
+    }
+
     return { success: true };
-  } catch (error) {
+  } catch (error: any) {
+    if (error?.code === '23505') {
+      return { error: 'Este correo electrónico ya está registrado. Intenta iniciar sesión.' };
+    }
     console.error('Error al registrar usuario:', error);
     return { error: 'Ocurrió un error al crear la cuenta. Inténtalo de nuevo.' };
   }

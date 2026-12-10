@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useFormState, useFormStatus } from 'react-dom';
 import { authenticate, registerUser } from '@/app/lib/actions';
@@ -28,27 +28,37 @@ export default function LoginForm() {
   const [registerSuccess, setRegisterSuccess] = useState(false);
   const [registerError, setRegisterError] = useState('');
   const [isRegistering, setIsRegistering] = useState(false);
+  const submittingRef = useRef(false);
 
   const handleRegister = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    if (submittingRef.current || isRegistering || registerSuccess) return;
+
+    submittingRef.current = true;
     setRegisterError('');
     setIsRegistering(true);
 
-    const formData = new FormData(e.currentTarget);
-    formData.append('role', registerRole);
+    try {
+      const formData = new FormData(e.currentTarget);
+      formData.append('role', registerRole);
 
-    const res = await registerUser(formData);
-    setIsRegistering(false);
+      const res = await registerUser(formData);
 
-    if (res.error) {
-      setRegisterError(res.error);
-    } else if (res.success) {
-      setRegisterSuccess(true);
-      setTimeout(() => {
-        setRegisterSuccess(false);
-        setActiveTab('login');
-        router.replace('/login?registered=1');
-      }, 2000);
+      if (res.error) {
+        setRegisterError(res.error);
+      } else if (res.success) {
+        setRegisterSuccess(true);
+        setTimeout(() => {
+          setRegisterSuccess(false);
+          setActiveTab('login');
+          router.replace('/login?registered=1');
+        }, 2000);
+      }
+    } catch {
+      setRegisterError('Ocurrió un error al crear la cuenta. Inténtalo de nuevo.');
+    } finally {
+      setIsRegistering(false);
+      submittingRef.current = false;
     }
   };
 
@@ -259,7 +269,7 @@ export default function LoginForm() {
 
             <button
               type="submit"
-              disabled={isRegistering}
+              disabled={isRegistering || registerSuccess}
               className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-300 text-white rounded-2xl font-bold text-sm shadow-md hover:shadow-lg hover:-translate-y-[1px] active:translate-y-0 transition-all flex items-center justify-center gap-2 cursor-pointer disabled:cursor-not-allowed"
             >
               {isRegistering ? (
