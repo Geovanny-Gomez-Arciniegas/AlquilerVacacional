@@ -8,6 +8,7 @@ import Link from 'next/link';
 import { auth } from '@/auth';
 import BookingWidget from './booking-widget';
 import ReviewsSection from './reviews-section';
+import PropertyGallery from './property-gallery';
 import { 
   StarIcon, 
   MapPinIcon, 
@@ -31,9 +32,11 @@ export default async function PropertyPage({ params }: { params: { id: string } 
     notFound();
   }
 
-  // Identificar imagen principal y secundarias
-  const primaryImage = property.images.length > 0 ? property.images[0].url : null;
-  const secondaryImages = property.images.slice(1, 5); // Hasta 4 adicionales
+  const galleryImages = (property.images || []).map((img) => ({
+    id: String(img.id),
+    url: String(img.url),
+    is_primary: Boolean(img.is_primary),
+  }));
 
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8 animate-in fade-in duration-500">
@@ -72,38 +75,15 @@ export default async function PropertyPage({ params }: { params: { id: string } 
         </div>
       </div>
 
-      {/* Galería de Imágenes */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 rounded-3xl overflow-hidden shadow-sm">
-        <div className="relative aspect-square md:aspect-[4/3] bg-slate-100 group">
-          {primaryImage ? (
-            <img 
-              src={primaryImage} 
-              alt={property.title} 
-              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center text-slate-400">Sin imagen</div>
-          )}
-        </div>
-        
-        <div className="hidden md:grid grid-cols-2 gap-2">
-          {secondaryImages.map((img, idx) => (
-            <div key={img.id} className="relative aspect-square bg-slate-100 group overflow-hidden">
-              <img 
-                src={img.url} 
-                alt={`${property.title} foto ${idx + 2}`} 
-                className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
-              />
-            </div>
-          ))}
-          {/* Si faltan imágenes para llenar la cuadrícula (hasta 4) */}
-          {Array.from({ length: Math.max(0, 4 - secondaryImages.length) }).map((_, idx) => (
-            <div key={`empty-${idx}`} className="relative aspect-square bg-slate-50 flex items-center justify-center border border-slate-100">
-              <span className="text-slate-300 text-sm font-medium">EcoBooking</span>
-            </div>
-          ))}
-        </div>
-      </div>
+      {/* Galería y Carrusel Profesional de Todas las Imágenes */}
+      <PropertyGallery
+        images={galleryImages}
+        title={property.title}
+        city={property.city}
+        category={property.category}
+        rating={Number(property.rating) || undefined}
+        pricePerNight={Number(property.price_per_night) || undefined}
+      />
 
       {/* Contenido principal y Sidebar */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 pt-6">
