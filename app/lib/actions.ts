@@ -32,7 +32,7 @@ export async function createProperty(formData: FormData, hostId: string) {
   const price = Math.max(1, Math.floor(Number(formData.get('price')) || 1));
   const capacity = Math.max(1, Math.floor(Number(formData.get('capacity')) || 1));
   const bedrooms = Math.max(1, Math.floor(Number(formData.get('bedrooms')) || 1));
-  const bathrooms = Number(formData.get('bathrooms'));
+  const bathrooms = Math.max(1, Math.floor(Number(formData.get('bathrooms')) || 1));
   const amenities = formData.getAll('amenities') as string[];
   const useDefaultImage = formData.get('useDefaultImage') === 'true';
   const customImageUrl = formData.get('image') as string;
@@ -84,7 +84,7 @@ export async function updateProperty(id: string, formData: FormData) {
   const price = Math.max(1, Math.floor(Number(formData.get('price')) || 1));
   const capacity = Math.max(1, Math.floor(Number(formData.get('capacity')) || 1));
   const bedrooms = Math.max(1, Math.floor(Number(formData.get('bedrooms')) || 1));
-  const bathrooms = Number(formData.get('bathrooms'));
+  const bathrooms = Math.max(1, Math.floor(Number(formData.get('bathrooms')) || 1));
   const amenities = formData.getAll('amenities') as string[];
   const useDefaultImage = formData.get('useDefaultImage') === 'true';
   const customImageUrl = formData.get('image') as string;

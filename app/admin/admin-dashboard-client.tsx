@@ -12,7 +12,11 @@ import { HostProperty } from '@/app/host/dashboard-client';
 import { compressAndConvertToWebP } from '@/app/lib/image-optimizer';
 import { ArrowUpTrayIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import GuestCountInput from '@/app/ui/guest-count-input';
-import { BedroomCountInput, PricePerNightInput } from '@/app/ui/positive-number-combobox';
+import {
+  BedroomCountInput,
+  BathroomCountInput,
+  PricePerNightInput,
+} from '@/app/ui/positive-number-combobox';
 
 const CATEGORIES = ['Cabaña', 'Casa', 'Apartamento', 'Finca', 'Habitación'] as const;
 
@@ -194,7 +198,7 @@ export default function AdminDashboardClient({
     formData.append('price', Math.max(1, formPrice).toString());
     formData.append('capacity', Math.max(1, formCapacity).toString());
     formData.append('bedrooms', Math.max(1, formBedrooms).toString());
-    formData.append('bathrooms', formBathrooms.toString());
+    formData.append('bathrooms', Math.max(1, formBathrooms).toString());
     formData.append('useDefaultImage', useDefaultImage.toString());
     if (!useDefaultImage && formImage) {
       formData.append('image', formImage);
@@ -369,18 +373,24 @@ export default function AdminDashboardClient({
                 <textarea required rows={3} value={formDescription} onChange={e => setFormDescription(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs" />
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="col-span-2">
-                  <label className="block text-xs font-bold text-slate-600">Precio / Noche *</label>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Precio / Noche *</label>
                   <PricePerNightInput value={formPrice} onChange={setFormPrice} />
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600">Huéspedes *</label>
-                  <GuestCountInput value={formCapacity} onChange={setFormCapacity} />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600">Habitaciones *</label>
-                  <BedroomCountInput value={formBedrooms} onChange={setFormBedrooms} />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Huéspedes *</label>
+                    <GuestCountInput value={formCapacity} onChange={setFormCapacity} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Habitaciones *</label>
+                    <BedroomCountInput value={formBedrooms} onChange={setFormBedrooms} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Baños *</label>
+                    <BathroomCountInput value={formBathrooms} onChange={setFormBathrooms} />
+                  </div>
                 </div>
               </div>
 
