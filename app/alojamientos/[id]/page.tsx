@@ -1,4 +1,8 @@
-import { fetchPropertyById, fetchPropertyReviews } from '@/app/lib/data';
+import {
+  fetchPropertyById,
+  fetchPropertyReviews,
+  fetchPropertyPricingBundle,
+} from '@/app/lib/data';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/auth';
@@ -17,9 +21,10 @@ export default async function PropertyPage({ params }: { params: { id: string } 
   const session = await auth();
   const isLoggedIn = !!session?.user;
 
-  const [property, reviews] = await Promise.all([
+  const [property, reviews, pricingBundle] = await Promise.all([
     fetchPropertyById(params.id),
-    fetchPropertyReviews(params.id)
+    fetchPropertyReviews(params.id),
+    fetchPropertyPricingBundle(params.id),
   ]);
 
   if (!property) {
@@ -163,6 +168,7 @@ export default async function PropertyPage({ params }: { params: { id: string } 
               pricePerNight={Number(property.price_per_night)}
               maxGuests={property.max_guests}
               isLoggedIn={isLoggedIn}
+              pricingBundle={pricingBundle}
             />
           </div>
         </div>

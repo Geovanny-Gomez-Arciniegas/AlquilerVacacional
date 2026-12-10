@@ -17,6 +17,7 @@ import { compressAndConvertToWebP } from '@/app/lib/image-optimizer';
 import { PhotoIcon, ArrowUpTrayIcon, XMarkIcon, CheckBadgeIcon } from '@heroicons/react/24/outline';
 import GuestCountInput from '@/app/ui/guest-count-input';
 import { BedroomCountInput, PricePerNightInput } from '@/app/ui/positive-number-combobox';
+import PricingManagerModal from './pricing-manager-modal';
 
 const CATEGORIES = ['Cabaña', 'Casa', 'Apartamento', 'Finca', 'Habitación'] as const;
 
@@ -79,6 +80,7 @@ export default function DashboardClient({
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProperty, setEditingProperty] = useState<HostProperty | null>(null);
+  const [pricingProperty, setPricingProperty] = useState<HostProperty | null>(null);
 
   // Form State
   const [formName, setFormName] = useState('');
@@ -473,11 +475,20 @@ export default function DashboardClient({
                       <span className="text-[9px] uppercase font-bold text-slate-400">Precio / Noche</span>
                       <div className="text-sm font-extrabold text-slate-800">{formatPrice(property.price_per_night)}</div>
                     </div>
-                    <div className="flex gap-2">
-                      <button onClick={() => handleOpenEdit(property)} className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100">
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPricingProperty(property)}
+                        title="Tarifas por fecha y calendario"
+                        className="px-2.5 py-2 border border-emerald-200 bg-emerald-50/70 rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors flex items-center gap-1 text-[11px] font-bold"
+                      >
+                        <CalendarDaysIcon className="w-4 h-4" />
+                        <span>Tarifas</span>
+                      </button>
+                      <button onClick={() => handleOpenEdit(property)} title="Editar alojamiento" className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100">
                         <PencilSquareIcon className="w-4 h-4" />
                       </button>
-                      <button onClick={() => handleDelete(property.id)} className="p-2 border border-rose-100 rounded-lg text-rose-500 hover:bg-rose-50">
+                      <button onClick={() => handleDelete(property.id)} title="Eliminar alojamiento" className="p-2 border border-rose-100 rounded-lg text-rose-500 hover:bg-rose-50">
                         <TrashIcon className="w-4 h-4" />
                       </button>
                     </div>
@@ -693,6 +704,16 @@ export default function DashboardClient({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Modal de Tarifas Dinámicas y Calendario */}
+      {pricingProperty && (
+        <PricingManagerModal
+          propertyId={pricingProperty.id}
+          propertyTitle={pricingProperty.title}
+          isOpen={Boolean(pricingProperty)}
+          onClose={() => setPricingProperty(null)}
+        />
       )}
     </div>
   );

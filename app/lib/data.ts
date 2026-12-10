@@ -8,7 +8,11 @@ import {
   FormattedBooking,
   ReviewWithGuest,
   PropertyFilters,
+  CalendarDayOverride,
+  PricingRule,
+  BookedDateRange,
 } from './definitions';
+import { ensureDynamicPricingSchema } from './pricing-schema';
 import { unstable_noStore as noStore } from 'next/cache';
 
 const ITEMS_PER_PAGE = 6;
@@ -88,6 +92,13 @@ export async function fetchFilteredProperties(
               AND b.status != 'cancelled'
               AND b.start_date < ${endDate}::date
               AND b.end_date > ${startDate}::date
+          ) AND
+          NOT EXISTS (
+            SELECT 1 FROM property_calendar_days c
+            WHERE c.property_id = p.id
+              AND c.status IN ('blocked', 'hold')
+              AND c.calendar_date >= ${startDate}::date
+              AND c.calendar_date < ${endDate}::date
           )
         ORDER BY p.created_at DESC
         LIMIT ${ITEMS_PER_PAGE} OFFSET ${offset}
@@ -193,6 +204,13 @@ export async function fetchPropertiesPages(
               AND b.status != 'cancelled'
               AND b.start_date < ${endDate}::date
               AND b.end_date > ${startDate}::date
+          ) AND
+          NOT EXISTS (
+            SELECT 1 FROM property_calendar_days c
+            WHERE c.property_id = p.id
+              AND c.status IN ('blocked', 'hold')
+              AND c.calendar_date >= ${startDate}::date
+              AND c.calendar_date < ${endDate}::date
           )
       `;
     } else {
@@ -275,7 +293,11 @@ export async function fetchHostProperties(hostId: string) {
         p.city, 
         p.country, 
         p.category,
-        p.price_per_night, 
+        p.price_per_night,
+        p.weekend_price,
+        p.min_price_floor,
+        p.max_price_ceiling,
+        p.min_nights_default,
         p.max_guests,
         p.bedrooms,
         p.bathrooms,
@@ -505,6 +527,153 @@ export async function fetchGuestBookings(guestId: string) {
   } catch (error) {
     console.error('Database Error in fetchGuestBookings:', error);
     throw new Error('Failed to fetch guest bookings.');
+  }
+}
+
+// ==========================================
+// DYNAMIC PRICING & CALENDAR
+// ==========================================
+
+function formatSqlDateOnly(value: unknown): string {
+  if (!value) return '';
+  if (value instanceof Date) {
+    const y = value.getUTCFullYear();
+    const m = String(value.getUTCMonth() + 1).padStart(2, '0');
+    const d = String(value.getUTCDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+  return String(value).split('T')[0];
+}
+
+export interface PropertyPricingBundle {
+  propertyId: string;
+  basePrice: number;
+  weekendPrice: number | null;
+  minPriceFloor: number | null;
+  maxPriceCeiling: number | null;
+  minNightsDefault: number;
+  timezone: string;
+  overrides: CalendarDayOverride[];
+  rules: PricingRule[];
+  bookedRanges: BookedDateRange[];
+}
+
+export async function fetchPropertyPricingBundle(
+  propertyId: string
+): Promise<PropertyPricingBundle | null> {
+  noStore();
+  if (!propertyId || !UUID_REGEX.test(propertyId)) {
+    return null;
+  }
+
+  try {
+    await ensureDynamicPricingSchema();
+
+    const [propRes, overridesRes, rulesRes, bookingsRes] = await Promise.all([
+      sql`
+        SELECT
+          id,
+          price_per_night,
+          weekend_price,
+          min_price_floor,
+          max_price_ceiling,
+          min_nights_default,
+          timezone
+        FROM properties
+        WHERE id = ${propertyId}
+        LIMIT 1
+      `,
+      sql`
+        SELECT
+          id,
+          property_id,
+          calendar_date,
+          status,
+          custom_price,
+          min_stay,
+          note
+        FROM property_calendar_days
+        WHERE property_id = ${propertyId}
+          AND calendar_date >= CURRENT_DATE - INTERVAL '1 day'
+        ORDER BY calendar_date ASC
+      `,
+      sql`
+        SELECT
+          id,
+          property_id,
+          rule_type,
+          name,
+          start_date,
+          end_date,
+          adjustment_type,
+          adjustment_value,
+          conditions,
+          priority,
+          is_active
+        FROM pricing_rules
+        WHERE property_id = ${propertyId}
+        ORDER BY priority DESC, created_at DESC
+      `,
+      sql`
+        SELECT start_date, end_date
+        FROM bookings
+        WHERE property_id = ${propertyId}
+          AND status != 'cancelled'
+          AND end_date >= CURRENT_DATE
+        ORDER BY start_date ASC
+      `,
+    ]);
+
+    if (propRes.rows.length === 0) {
+      return null;
+    }
+
+    const prop = propRes.rows[0];
+
+    const overrides: CalendarDayOverride[] = overridesRes.rows.map((row) => ({
+      id: String(row.id),
+      property_id: String(row.property_id),
+      calendar_date: formatSqlDateOnly(row.calendar_date),
+      status: (row.status || 'available') as CalendarDayOverride['status'],
+      custom_price: row.custom_price !== null ? Number(row.custom_price) : null,
+      min_stay: row.min_stay !== null ? Number(row.min_stay) : null,
+      note: row.note ? String(row.note) : null,
+    }));
+
+    const rules: PricingRule[] = rulesRes.rows.map((row) => ({
+      id: String(row.id),
+      property_id: String(row.property_id),
+      rule_type: row.rule_type as PricingRule['rule_type'],
+      name: String(row.name),
+      start_date: row.start_date ? formatSqlDateOnly(row.start_date) : null,
+      end_date: row.end_date ? formatSqlDateOnly(row.end_date) : null,
+      adjustment_type: row.adjustment_type as PricingRule['adjustment_type'],
+      adjustment_value: Number(row.adjustment_value),
+      conditions: (row.conditions && typeof row.conditions === 'object' ? row.conditions : {}) as PricingRule['conditions'],
+      priority: Number(row.priority) || 10,
+      is_active: Boolean(row.is_active),
+    }));
+
+    const bookedRanges: BookedDateRange[] = bookingsRes.rows.map((row) => ({
+      start_date: formatSqlDateOnly(row.start_date),
+      end_date: formatSqlDateOnly(row.end_date),
+    }));
+
+    return {
+      propertyId: String(prop.id),
+      basePrice: Number(prop.price_per_night) || 0,
+      weekendPrice: prop.weekend_price !== null && prop.weekend_price !== undefined ? Number(prop.weekend_price) : null,
+      minPriceFloor: prop.min_price_floor !== null && prop.min_price_floor !== undefined ? Number(prop.min_price_floor) : null,
+      maxPriceCeiling: prop.max_price_ceiling !== null && prop.max_price_ceiling !== undefined ? Number(prop.max_price_ceiling) : null,
+      minNightsDefault: Number(prop.min_nights_default) || 1,
+      timezone: String(prop.timezone || 'America/Bogota'),
+      overrides,
+      rules,
+      bookedRanges,
+    };
+  } catch (error) {
+    console.error('Database Error in fetchPropertyPricingBundle:', error);
+    return null;
   }
 }
 
