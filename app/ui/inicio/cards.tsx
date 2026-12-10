@@ -91,7 +91,7 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
               <span>•</span>
               <span>{property.bedrooms} hab</span>
               <span>•</span>
-              <span>{property.bathrooms} baños</span>
+              <span>{property.bathrooms} {Number(property.bathrooms) === 1 ? 'baño' : 'baños'}</span>
             </div>
 
             {/* Comodidades destacadas */}

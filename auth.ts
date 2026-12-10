@@ -8,7 +8,8 @@ import bcrypt from 'bcryptjs';
 
 async function getUser(email: string): Promise<User | undefined> {
   try {
-    const user = await sql<User>`SELECT * FROM users WHERE email=${email}`;
+    const normalizedEmail = email.trim().toLowerCase();
+    const user = await sql<User>`SELECT * FROM users WHERE LOWER(email) = ${normalizedEmail} LIMIT 1`;
     return user.rows[0];
   } catch (error) {
     console.error('Failed to fetch user:', error);

@@ -19,14 +19,100 @@ export type Property = {
   description: string;
   city: string;
   country: string;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   category: string;
   price_per_night: number;
+  weekend_price?: number | null;
+  min_price_floor?: number | null;
+  max_price_ceiling?: number | null;
+  min_nights_default?: number;
+  timezone?: string;
   max_guests: number;
   bedrooms: number;
   bathrooms: number;
   amenities: string[];
   rating: number;
   created_at: string;
+};
+
+export type CalendarDayStatus = 'available' | 'blocked' | 'hold';
+
+export type CalendarDayOverride = {
+  id?: string | number;
+  property_id: string;
+  calendar_date: string; // YYYY-MM-DD
+  status: CalendarDayStatus;
+  custom_price: number | null;
+  min_stay: number | null;
+  note?: string | null;
+};
+
+export type PricingRuleType =
+  | 'SEASONAL'
+  | 'WEEKEND'
+  | 'LONG_STAY'
+  | 'LAST_MINUTE'
+  | 'EARLY_BIRD';
+
+export type PricingAdjustmentType = 'PERCENTAGE' | 'FIXED_AMOUNT' | 'OVERRIDE';
+
+export type PricingRuleConditions = {
+  minNights?: number;
+  daysBeforeCheckIn?: number;
+  minDaysBeforeCheckIn?: number;
+  daysOfWeek?: number[]; // 0=Dom ... 6=Sab
+};
+
+export type PricingRule = {
+  id: string;
+  property_id: string;
+  rule_type: PricingRuleType;
+  name: string;
+  start_date?: string | null; // YYYY-MM-DD
+  end_date?: string | null;   // YYYY-MM-DD
+  adjustment_type: PricingAdjustmentType;
+  adjustment_value: number;
+  conditions: PricingRuleConditions;
+  priority: number;
+  is_active: boolean;
+};
+
+export type BookedDateRange = {
+  start_date: string; // YYYY-MM-DD
+  end_date: string;   // YYYY-MM-DD
+};
+
+export type NightlyPriceTier = 'eco_savings' | 'standard' | 'high_demand';
+
+export type NightlyRateBreakdown = {
+  date: string; // YYYY-MM-DD
+  basePrice: number;
+  preDiscountPrice: number;
+  finalPrice: number;
+  minStay: number;
+  tier: NightlyPriceTier;
+  appliedRuleLabel: string;
+  isAvailable: boolean;
+  unavailableReason?: 'booked' | 'blocked' | 'hold' | 'past';
+};
+
+export type PriceQuote = {
+  nights: number;
+  nightlyBreakdown: NightlyRateBreakdown[];
+  baseSubtotal: number;
+  subtotal: number;
+  discountTotal: number;
+  discountLabels: string[];
+  ecoFee: number;
+  ecoFeeRate: number;
+  totalPrice: number;
+  averageNightlyPrice: number;
+  requiredMinStay: number;
+  isAvailable: boolean;
+  unavailableDates: string[];
+  validationError?: string;
 };
 
 export type Image = {

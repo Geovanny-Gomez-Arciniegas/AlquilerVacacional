@@ -16,7 +16,13 @@ import { createProperty, updateProperty, deleteProperty, simulateBooking } from 
 import { compressAndConvertToWebP } from '@/app/lib/image-optimizer';
 import { PhotoIcon, ArrowUpTrayIcon, XMarkIcon, CheckBadgeIcon } from '@heroicons/react/24/outline';
 import GuestCountInput from '@/app/ui/guest-count-input';
-import { BedroomCountInput, PricePerNightInput } from '@/app/ui/positive-number-combobox';
+import {
+  BedroomCountInput,
+  BathroomCountInput,
+  PricePerNightInput,
+} from '@/app/ui/positive-number-combobox';
+import PricingManagerModal from './pricing-manager-modal';
+import LocationPicker from '@/app/ui/map/location-picker';
 
 const CATEGORIES = ['Cabaña', 'Casa', 'Apartamento', 'Finca', 'Habitación'] as const;
 
@@ -34,6 +40,9 @@ export type HostProperty = {
   title: string;
   city: string;
   country: string;
+  address?: string | null;
+  latitude?: number | null;
+  longitude?: number | null;
   category: string;
   price_per_night: number;
   max_guests: number;
@@ -79,12 +88,16 @@ export default function DashboardClient({
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingProperty, setEditingProperty] = useState<HostProperty | null>(null);
+  const [pricingProperty, setPricingProperty] = useState<HostProperty | null>(null);
 
   // Form State
   const [formName, setFormName] = useState('');
   const [formCategory, setFormCategory] = useState<typeof CATEGORIES[number]>('Cabaña');
   const [formDescription, setFormDescription] = useState('');
   const [formLocation, setFormLocation] = useState('');
+  const [formAddress, setFormAddress] = useState('');
+  const [formLatitude, setFormLatitude] = useState<number | null>(null);
+  const [formLongitude, setFormLongitude] = useState<number | null>(null);
   const [formPrice, setFormPrice] = useState(250000);
   const [formCapacity, setFormCapacity] = useState(4);
   const [formBedrooms, setFormBedrooms] = useState(2);
@@ -109,6 +122,9 @@ export default function DashboardClient({
     setFormCategory('Cabaña');
     setFormDescription('');
     setFormLocation('Santa Marta');
+    setFormAddress('');
+    setFormLatitude(null);
+    setFormLongitude(null);
     setFormPrice(250000);
     setFormCapacity(4);
     setFormBedrooms(2);
@@ -126,6 +142,13 @@ export default function DashboardClient({
     setFormCategory(property.category as typeof CATEGORIES[number] || 'Cabaña');
     setFormDescription(property.description);
     setFormLocation(property.city);
+    setFormAddress(property.address || '');
+    setFormLatitude(
+      property.latitude !== null && property.latitude !== undefined ? Number(property.latitude) : null
+    );
+    setFormLongitude(
+      property.longitude !== null && property.longitude !== undefined ? Number(property.longitude) : null
+    );
     setFormPrice(property.price_per_night);
     setFormCapacity(property.max_guests);
     setFormBedrooms(property.bedrooms);
@@ -259,10 +282,13 @@ export default function DashboardClient({
     formData.append('description', formDescription);
     formData.append('category', formCategory);
     formData.append('location', formLocation);
+    if (formAddress.trim()) formData.append('address', formAddress.trim());
+    if (formLatitude !== null) formData.append('latitude', formLatitude.toString());
+    if (formLongitude !== null) formData.append('longitude', formLongitude.toString());
     formData.append('price', Math.max(1, formPrice).toString());
     formData.append('capacity', Math.max(1, formCapacity).toString());
     formData.append('bedrooms', Math.max(1, formBedrooms).toString());
-    formData.append('bathrooms', formBathrooms.toString());
+    formData.append('bathrooms', Math.max(1, formBathrooms).toString());
     formData.append('useDefaultImage', useDefaultImage.toString());
     if (!useDefaultImage && formImage) {
       formData.append('image', formImage);
@@ -473,11 +499,20 @@ export default function DashboardClient({
                       <span className="text-[9px] uppercase font-bold text-slate-400">Precio / Noche</span>
                       <div className="text-sm font-extrabold text-slate-800">{formatPrice(property.price_per_night)}</div>
                     </div>
-                    <div className="flex gap-2">
-                      <button onClick={() => handleOpenEdit(property)} className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100">
+                    <div className="flex gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setPricingProperty(property)}
+                        title="Tarifas por fecha y calendario"
+                        className="px-2.5 py-2 border border-emerald-200 bg-emerald-50/70 rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors flex items-center gap-1 text-[11px] font-bold"
+                      >
+                        <CalendarDaysIcon className="w-4 h-4" />
+                        <span>Tarifas</span>
+                      </button>
+                      <button onClick={() => handleOpenEdit(property)} title="Editar alojamiento" className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100">
                         <PencilSquareIcon className="w-4 h-4" />
                       </button>
-                      <button onClick={() => handleDelete(property.id)} className="p-2 border border-rose-100 rounded-lg text-rose-500 hover:bg-rose-50">
+                      <button onClick={() => handleDelete(property.id)} title="Eliminar alojamiento" className="p-2 border border-rose-100 rounded-lg text-rose-500 hover:bg-rose-50">
                         <TrashIcon className="w-4 h-4" />
                       </button>
                     </div>
@@ -568,20 +603,39 @@ export default function DashboardClient({
 
                 <label className="block text-xs font-bold text-slate-600">Descripción *</label>
                 <textarea required rows={3} value={formDescription} onChange={e => setFormDescription(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs" />
+
+                <LocationPicker
+                  key={editingProperty?.id || 'new-property-map'}
+                  latitude={formLatitude}
+                  longitude={formLongitude}
+                  address={formAddress}
+                  city={formLocation}
+                  onChange={({ lat, lng }) => {
+                    setFormLatitude(lat);
+                    setFormLongitude(lng);
+                  }}
+                  onAddressChange={setFormAddress}
+                />
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                <div className="col-span-2">
-                  <label className="block text-xs font-bold text-slate-600">Precio / Noche *</label>
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-600 mb-1">Precio / Noche *</label>
                   <PricePerNightInput value={formPrice} onChange={setFormPrice} />
                 </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600">Huéspedes *</label>
-                  <GuestCountInput value={formCapacity} onChange={setFormCapacity} />
-                </div>
-                <div>
-                  <label className="block text-xs font-bold text-slate-600">Habitaciones *</label>
-                  <BedroomCountInput value={formBedrooms} onChange={setFormBedrooms} />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Huéspedes *</label>
+                    <GuestCountInput value={formCapacity} onChange={setFormCapacity} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Habitaciones *</label>
+                    <BedroomCountInput value={formBedrooms} onChange={setFormBedrooms} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Baños *</label>
+                    <BathroomCountInput value={formBathrooms} onChange={setFormBathrooms} />
+                  </div>
                 </div>
               </div>
 
@@ -693,6 +747,16 @@ export default function DashboardClient({
             </form>
           </div>
         </div>
+      )}
+
+      {/* Modal de Tarifas Dinámicas y Calendario */}
+      {pricingProperty && (
+        <PricingManagerModal
+          propertyId={pricingProperty.id}
+          propertyTitle={pricingProperty.title}
+          isOpen={Boolean(pricingProperty)}
+          onClose={() => setPricingProperty(null)}
+        />
       )}
     </div>
   );

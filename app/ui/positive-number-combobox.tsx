@@ -165,6 +165,7 @@ export default function PositiveNumberCombobox({
 
 const GUEST_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 15, 20];
 const BEDROOM_OPTIONS = [1, 2, 3, 4, 5, 6, 7, 8, 10];
+const BATHROOM_OPTIONS = [1, 2, 3, 4, 5, 6, 8];
 const PRICE_OPTIONS = [
   50000, 100000, 150000, 200000, 250000, 300000, 400000, 500000, 750000, 1000000, 1500000,
 ];
@@ -211,6 +212,22 @@ export function BedroomCountInput({ value, onChange, required, id }: PresetInput
       formatOption={(num) => `${num} ${num === 1 ? 'habitación' : 'habitaciones'}`}
       ariaLabel="Número de habitaciones"
       toggleAriaLabel="Mostrar opciones de habitaciones"
+      placeholder="1"
+    />
+  );
+}
+
+export function BathroomCountInput({ value, onChange, required, id }: PresetInputProps) {
+  return (
+    <PositiveNumberCombobox
+      value={value}
+      onChange={onChange}
+      required={required}
+      id={id}
+      options={BATHROOM_OPTIONS}
+      formatOption={(num) => `${num} ${num === 1 ? 'baño' : 'baños'}`}
+      ariaLabel="Número de baños"
+      toggleAriaLabel="Mostrar opciones de baños"
       placeholder="1"
     />
   );

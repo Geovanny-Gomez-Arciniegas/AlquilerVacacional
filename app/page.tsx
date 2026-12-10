@@ -28,16 +28,16 @@ async function PageContent({
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
       {/* Banner de Bienvenida */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden shadow-md">
-        <div className="relative z-10 max-w-2xl space-y-3">
-          <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-emerald-400">
+      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-emerald-950 rounded-3xl px-6 py-7 sm:px-8 sm:py-8 lg:px-10 lg:py-9 text-white relative overflow-hidden shadow-md">
+        <div className="relative z-10 w-full flex flex-col gap-3 sm:gap-4">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-emerald-400">
             <SparklesIcon className="w-4 h-4 shrink-0" />
             <span>Destino Ideal</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-            Descubre alojamientos únicos para tu próxima escapada
+          <h1 className="w-full text-2xl sm:text-3xl lg:text-[28px] xl:text-3xl font-extrabold tracking-tight leading-snug">
+            Descubre alojamientos únicos para tu próxima escapada.
           </h1>
-          <p className="text-xs sm:text-sm text-slate-300 leading-relaxed font-light">
+          <p className="w-full text-sm sm:text-[15px] lg:text-base text-slate-200/90 leading-relaxed font-light">
             Encuentra cabañas rústicas, apartamentos modernos y habitaciones acogedoras en los mejores destinos.
           </p>
         </div>

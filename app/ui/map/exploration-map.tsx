@@ -15,9 +15,19 @@ export default function ExplorationMap({ properties }: ExplorationMapProps) {
     properties.length > 0 ? properties[0] : null
   );
 
-  // Calcular centro del mapa promedio
-  const centerLat = 11.2408;
-  const centerLng = -74.199;
+  // Calcular centro del mapa usando las coordenadas reales del alojamiento seleccionado si existen
+  const selectedCoords = selectedProperty
+    ? selectedProperty.latitude !== null &&
+      selectedProperty.latitude !== undefined &&
+      selectedProperty.longitude !== null &&
+      selectedProperty.longitude !== undefined
+      ? { lat: Number(selectedProperty.latitude), lng: Number(selectedProperty.longitude) }
+      : getCoordinatesForLocation(selectedProperty.city, selectedProperty.id)
+    : { lat: 11.2408, lng: -74.199 };
+
+  const centerLat = selectedCoords.lat;
+  const centerLng = selectedCoords.lng;
+  const mapZoom = selectedProperty?.latitude ? 15 : 12;
 
   const formatPrice = (val: number) => {
     return new Intl.NumberFormat('es-CO', {
@@ -30,8 +40,8 @@ export default function ExplorationMap({ properties }: ExplorationMapProps) {
 
   const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
   const embedUrl = apiKey
-    ? `https://www.google.com/maps/embed/v1/search?key=${apiKey}&q=Santa+Marta+Colombia&zoom=12`
-    : `https://maps.google.com/maps?q=${centerLat},${centerLng}&z=12&output=embed`;
+    ? `https://www.google.com/maps/embed/v1/place?key=${apiKey}&q=${centerLat},${centerLng}&zoom=${mapZoom}`
+    : `https://maps.google.com/maps?q=${centerLat},${centerLng}&z=${mapZoom}&output=embed`;
 
   return (
     <div className="space-y-4 animate-in fade-in duration-300">
