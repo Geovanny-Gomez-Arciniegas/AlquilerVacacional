@@ -18,14 +18,15 @@ import {
 
 import PropertyMap from '@/app/ui/map/property-map';
 
-export default async function PropertyPage({ params }: { params: { id: string } }) {
+export default async function PropertyPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
   const session = await auth();
   const isLoggedIn = !!session?.user;
 
   const [property, reviews, pricingBundle] = await Promise.all([
-    fetchPropertyById(params.id),
-    fetchPropertyReviews(params.id),
-    fetchPropertyPricingBundle(params.id),
+    fetchPropertyById(id),
+    fetchPropertyReviews(id),
+    fetchPropertyPricingBundle(id),
   ]);
 
   if (!property) {

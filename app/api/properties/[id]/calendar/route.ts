@@ -3,10 +3,11 @@ import { fetchPropertyPricingBundle } from '@/app/lib/data';
 
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const bundle = await fetchPropertyPricingBundle(params.id);
+    const { id } = await params;
+    const bundle = await fetchPropertyPricingBundle(id);
     if (!bundle) {
       return NextResponse.json(
         { error: 'Alojamiento no encontrado.' },
