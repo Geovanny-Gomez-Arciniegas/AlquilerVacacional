@@ -3,17 +3,16 @@ import type * as LeafletNS from 'leaflet';
 export type MapLayerStyle = 'modern' | 'satellite';
 
 /**
- * Crea capas modernas de alta resolución (@2x Retina) sin requerir API Keys pagas:
- * - 'modern': CartoDB Voyager (estética limpia estilo Airbnb/Mapbox)
- * - 'satellite': Esri World Imagery + etiquetas de calles/lugares CartoDB Voyager
+ * Crea capas modernas gratuitas (sin API Key) verificadas visualmente:
+ * - 'modern': Esri World Topo Map (estética limpia, moderna y muy legible)
+ * - 'satellite': Esri World Imagery (vista aérea HD) + etiquetas transparentes de vías y lugares
  */
 export function createMapTileLayers(L: typeof LeafletNS) {
   const modernLayer = L.tileLayer(
-    'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
     {
-      subdomains: 'abcd',
-      maxZoom: 20,
-      attribution: '&copy; OpenStreetMap &copy; CARTO',
+      maxZoom: 19,
+      attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap',
     }
   );
 
@@ -25,16 +24,28 @@ export function createMapTileLayers(L: typeof LeafletNS) {
     }
   );
 
-  const satelliteLabels = L.tileLayer(
-    'https://{s}.basemaps.cartocdn.com/rastertiles/voyager_only_labels/{z}/{x}/{y}{r}.png',
+  const satelliteRoads = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
     {
-      subdomains: 'abcd',
-      maxZoom: 20,
+      maxZoom: 19,
+      pane: 'overlayPane',
+      opacity: 0.9,
+    }
+  );
+
+  const satellitePlaces = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    {
+      maxZoom: 19,
       pane: 'overlayPane',
     }
   );
 
-  const satelliteGroup = L.layerGroup([satelliteImagery, satelliteLabels]);
+  const satelliteGroup = L.layerGroup([
+    satelliteImagery,
+    satelliteRoads,
+    satellitePlaces,
+  ]);
 
   return { modernLayer, satelliteGroup };
 }
