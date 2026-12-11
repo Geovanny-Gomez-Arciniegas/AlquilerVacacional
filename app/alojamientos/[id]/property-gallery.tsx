@@ -160,31 +160,15 @@ export default function PropertyGallery({
     );
   }
 
-  // Hasta 4 fotos secundarias para el mosaico lateral en escritorio (sin repetir la activa si hay suficientes)
-  const sidePreviewIndices = safeImages
-    .map((_, idx) => idx)
-    .filter((idx) => idx !== activeIndex)
-    .slice(0, 4);
-
-  const remainingExtraCount = Math.max(0, total - 5);
-
   return (
     <section aria-label={`Galería de fotos de ${title}`} className="space-y-3">
-      {/* ESCENARIO PRINCIPAL: Carrusel Hero + Mosaico Editorial */}
-      <div
-        className={`grid grid-cols-1 gap-2.5 rounded-3xl overflow-hidden shadow-lg shadow-slate-900/5 border border-slate-200/70 bg-slate-900 ${
-          total >= 2 ? 'lg:grid-cols-12' : ''
-        }`}
-      >
+      {/* ESCENARIO PRINCIPAL: Carrusel Hero único a ancho completo */}
+      <div className="rounded-3xl overflow-hidden shadow-lg shadow-slate-900/5 border border-slate-200/70 bg-slate-900">
         {/* Carrusel Principal (Interactivo con flechas y swipe) */}
         <div
           onTouchStart={handleTouchStart}
           onTouchEnd={handleTouchEnd}
-          className={`relative bg-slate-900 overflow-hidden group ${
-            total >= 2
-              ? 'lg:col-span-7 aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-[460px]'
-              : 'aspect-[16/9] max-h-[520px]'
-          }`}
+          className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-[500px] bg-slate-900 overflow-hidden group"
         >
           <img
             key={safeImages[activeIndex].id || activeIndex}
@@ -270,63 +254,6 @@ export default function PropertyGallery({
             </button>
           </div>
         </div>
-
-        {/* Mosaico Lateral Adaptativo en Escritorio (sin recuadros vacíos) */}
-        {total >= 2 && (
-          <div
-            className={`hidden lg:grid gap-2.5 lg:col-span-5 lg:h-[460px] ${
-              sidePreviewIndices.length === 1
-                ? 'grid-cols-1 grid-rows-1'
-                : sidePreviewIndices.length === 2
-                  ? 'grid-cols-1 grid-rows-2'
-                  : 'grid-cols-2 grid-rows-2'
-            }`}
-          >
-            {sidePreviewIndices.map((imgIdx, slotPos) => {
-              const img = safeImages[imgIdx];
-              const isLastTileWithMore = slotPos === 3 && remainingExtraCount > 0;
-              const spanFullRow = sidePreviewIndices.length === 3 && slotPos === 2;
-
-              return (
-                <button
-                  key={`${img.id || imgIdx}-${slotPos}`}
-                  type="button"
-                  onClick={() =>
-                    isLastTileWithMore
-                      ? openLightboxAt(imgIdx, 'grid')
-                      : setActiveIndex(imgIdx)
-                  }
-                  className={`relative overflow-hidden bg-slate-800 group focus:outline-none ${
-                    spanFullRow ? 'col-span-2' : ''
-                  }`}
-                >
-                  <img
-                    src={img.url}
-                    alt={`${title} vista ${imgIdx + 1}`}
-                    loading="lazy"
-                    className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
-                  />
-                  <div className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/20 transition-colors" />
-
-                  {isLastTileWithMore ? (
-                    <div className="absolute inset-0 bg-slate-950/55 hover:bg-slate-950/45 backdrop-blur-[2px] flex flex-col items-center justify-center text-white p-3 transition-colors">
-                      <span className="text-2xl font-black tracking-tight">
-                        +{remainingExtraCount}
-                      </span>
-                      <span className="text-xs font-bold uppercase tracking-wider text-emerald-300 mt-0.5">
-                        Ver galería completa
-                      </span>
-                    </div>
-                  ) : (
-                    <span className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-slate-950/60 text-white text-[10px] font-bold opacity-0 group-hover:opacity-100 transition-opacity backdrop-blur-sm">
-                      Foto {imgIdx + 1}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </div>
 
       {/* TIRA DE MINIATURAS INTERACTIVA (Muestra TODAS las fotos en móvil y escritorio) */}
