@@ -1,104 +1,234 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect, useRef, useMemo } from 'react';
 import Link from 'next/link';
+import 'leaflet/dist/leaflet.css';
+import type * as LeafletNS from 'leaflet';
 import { PropertyWithPrimaryImage } from '@/app/lib/definitions';
 import { getCoordinatesForLocation } from '@/app/lib/geolocation';
-import { MapPinIcon, XMarkIcon, SparklesIcon, ArrowRightIcon } from '@heroicons/react/24/outline';
+import {
+  XMarkIcon,
+  SparklesIcon,
+  ArrowRightIcon,
+  MapIcon,
+  GlobeAltIcon,
+} from '@heroicons/react/24/outline';
+import { createMapTileLayers, MapLayerStyle } from './map-tiles';
 
 interface ExplorationMapProps {
   properties: PropertyWithPrimaryImage[];
+}
+
+function formatShortCOP(val: number): string {
+  if (val >= 1000000) {
+    const m = val / 1000000;
+    return `$${Number.isInteger(m) ? m : m.toFixed(1)}M`;
+  }
+  if (val >= 1000) {
+    return `$${Math.round(val / 1000)}k`;
+  }
+  return `$${val}`;
 }
 
 export default function ExplorationMap({ properties }: ExplorationMapProps) {
   const [selectedProperty, setSelectedProperty] = useState<PropertyWithPrimaryImage | null>(
     properties.length > 0 ? properties[0] : null
   );
+  const [mapStyle, setMapStyle] = useState<MapLayerStyle>('modern');
+  const [mapReady, setMapReady] = useState(false);
 
-  // Calcular centro del mapa usando las coordenadas reales del alojamiento seleccionado si existen
-  const selectedCoords = selectedProperty
-    ? selectedProperty.latitude !== null &&
-      selectedProperty.latitude !== undefined &&
-      selectedProperty.longitude !== null &&
-      selectedProperty.longitude !== undefined
-      ? { lat: Number(selectedProperty.latitude), lng: Number(selectedProperty.longitude) }
-      : getCoordinatesForLocation(selectedProperty.city, selectedProperty.id)
-    : { lat: 11.2408, lng: -74.199 };
+  const mapContainerRef = useRef<HTMLDivElement | null>(null);
+  const mapRef = useRef<LeafletNS.Map | null>(null);
+  const markersLayerRef = useRef<LeafletNS.LayerGroup | null>(null);
+  const layersRef = useRef<{
+    modernLayer: LeafletNS.TileLayer;
+    satelliteGroup: LeafletNS.LayerGroup;
+  } | null>(null);
 
-  const centerLat = selectedCoords.lat;
-  const centerLng = selectedCoords.lng;
-  const mapZoom = selectedProperty?.latitude ? 15 : 12;
+  const propertiesWithCoords = useMemo(
+    () =>
+      properties.map((prop) => {
+        const hasExact =
+          prop.latitude !== null &&
+          prop.latitude !== undefined &&
+          prop.longitude !== null &&
+          prop.longitude !== undefined &&
+          Number.isFinite(Number(prop.latitude)) &&
+          Number.isFinite(Number(prop.longitude));
 
-  const formatPrice = (val: number) => {
-    return new Intl.NumberFormat('es-CO', {
+        const coords = hasExact
+          ? { lat: Number(prop.latitude), lng: Number(prop.longitude) }
+          : getCoordinatesForLocation(prop.city, prop.id);
+
+        return { prop, coords };
+      }),
+    [properties]
+  );
+
+  const formatPrice = (val: number) =>
+    new Intl.NumberFormat('es-CO', {
       style: 'currency',
       currency: 'COP',
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(val);
-  };
 
-  const apiKey = process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY;
-  const embedUrl = apiKey
-    ? `https://www.google.com/maps/embed/v1/place?key=${apiKey}&q=${centerLat},${centerLng}&zoom=${mapZoom}`
-    : `https://maps.google.com/maps?q=${centerLat},${centerLng}&z=${mapZoom}&output=embed`;
+  // Inicializar mapa interactivo
+  useEffect(() => {
+    let isMounted = true;
+
+    const initMap = async () => {
+      if (!mapContainerRef.current || mapRef.current) return;
+      const L = (await import('leaflet')).default;
+      if (!isMounted || !mapContainerRef.current) return;
+
+      const map = L.map(mapContainerRef.current, {
+        center: [11.2408, -74.199],
+        zoom: 12,
+        zoomControl: true,
+      });
+
+      const layers = createMapTileLayers(L);
+      layers.modernLayer.addTo(map);
+      layersRef.current = layers;
+
+      const markersLayer = L.layerGroup().addTo(map);
+      markersLayerRef.current = markersLayer;
+      mapRef.current = map;
+      setMapReady(true);
+
+      setTimeout(() => {
+        if (isMounted) map.invalidateSize();
+      }, 200);
+    };
+
+    initMap();
+
+    return () => {
+      isMounted = false;
+      setMapReady(false);
+      if (mapRef.current) {
+        mapRef.current.remove();
+        mapRef.current = null;
+        markersLayerRef.current = null;
+        layersRef.current = null;
+      }
+    };
+  }, []);
+
+  // Cambiar capa Mapa / Satélite
+  useEffect(() => {
+    const map = mapRef.current;
+    const layers = layersRef.current;
+    if (!map || !layers) return;
+
+    if (mapStyle === 'satellite') {
+      if (map.hasLayer(layers.modernLayer)) map.removeLayer(layers.modernLayer);
+      if (!map.hasLayer(layers.satelliteGroup)) layers.satelliteGroup.addTo(map);
+    } else {
+      if (map.hasLayer(layers.satelliteGroup)) map.removeLayer(layers.satelliteGroup);
+      if (!map.hasLayer(layers.modernLayer)) layers.modernLayer.addTo(map);
+    }
+  }, [mapStyle]);
+
+  // Renderizar pines de precio reales en sus coordenadas
+  useEffect(() => {
+    let isCancelled = false;
+
+    const renderMarkers = async () => {
+      const map = mapRef.current;
+      const markersLayer = markersLayerRef.current;
+      if (!map || !markersLayer) return;
+
+      const L = (await import('leaflet')).default;
+      if (isCancelled) return;
+
+      markersLayer.clearLayers();
+      const boundsPoints: Array<[number, number]> = [];
+
+      propertiesWithCoords.forEach(({ prop, coords }) => {
+        const isSelected = selectedProperty?.id === prop.id;
+        boundsPoints.push([coords.lat, coords.lng]);
+
+        const pricePill = L.divIcon({
+          className: 'ecobooking-price-pill',
+          html: `<div style="transform:translate(-50%,-50%);padding:5px 10px;border-radius:9999px;font-size:11px;font-weight:800;white-space:nowrap;cursor:pointer;transition:all 150ms;box-shadow:0 4px 12px rgba(15,23,42,0.22);border:2px solid ${
+            isSelected ? '#34d399' : '#ffffff'
+          };background:${isSelected ? '#059669' : '#0f172a'};color:#ffffff;">
+            ${formatShortCOP(Number(prop.price_per_night) || 0)}
+          </div>`,
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+        });
+
+        const marker = L.marker([coords.lat, coords.lng], {
+          icon: pricePill,
+          zIndexOffset: isSelected ? 1000 : 0,
+        });
+
+        marker.on('click', () => {
+          setSelectedProperty(prop);
+          map.setView([coords.lat, coords.lng], Math.max(map.getZoom(), 14), { animate: true });
+        });
+
+        marker.addTo(markersLayer);
+      });
+
+      if (boundsPoints.length > 1 && !selectedProperty) {
+        map.fitBounds(boundsPoints, { padding: [50, 50], maxZoom: 14 });
+      }
+    };
+
+    renderMarkers();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [mapReady, propertiesWithCoords, selectedProperty]);
 
   return (
     <div className="space-y-4 animate-in fade-in duration-300">
-      
-      {/* Contenedor Principal del Mapa */}
-      <div className="relative w-full h-[600px] rounded-3xl overflow-hidden border border-slate-200 shadow-lg bg-slate-900">
-        
-        {/* Mapa Base iframe */}
-        <iframe
-          title="Mapa de Exploración de Alojamientos"
-          src={embedUrl}
-          width="100%"
-          height="100%"
-          style={{ border: 0 }}
-          allowFullScreen={false}
-          loading="lazy"
-          className="w-full h-full opacity-90"
-        />
+      <div className="relative w-full h-[560px] sm:h-[600px] rounded-3xl overflow-hidden border border-slate-200 shadow-lg bg-slate-100">
+        {/* Mapa interactivo real */}
+        <div ref={mapContainerRef} className="w-full h-full z-0" />
 
-        {/* Capa de Marcadores de Precio Interactivos */}
-        <div className="absolute inset-0 pointer-events-none p-6">
-          
-          {/* Header Flotante */}
-          <div className="bg-slate-900/90 text-white px-4 py-2.5 rounded-2xl backdrop-blur-md border border-slate-800 shadow-md inline-flex items-center gap-2 pointer-events-auto">
-            <SparklesIcon className="w-4 h-4 text-emerald-400" />
-            <span className="text-xs font-bold">{properties.length} alojamientos en el mapa</span>
-          </div>
+        {/* Header Flotante */}
+        <div className="absolute top-4 left-14 z-[400] bg-slate-900/90 text-white px-4 py-2 rounded-2xl backdrop-blur-md border border-white/10 shadow-md inline-flex items-center gap-2 pointer-events-none">
+          <SparklesIcon className="w-4 h-4 text-emerald-400" />
+          <span className="text-xs font-bold">{properties.length} alojamientos en el mapa</span>
+        </div>
 
-          {/* Lista de Marcadores Flotantes Estilo Airbnb */}
-          <div className="absolute inset-x-8 top-20 bottom-8 overflow-y-auto pointer-events-auto grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 content-start pointer-events-none">
-            {properties.map((prop) => {
-              const isSelected = selectedProperty?.id === prop.id;
-              return (
-                <button
-                  key={prop.id}
-                  onClick={() => setSelectedProperty(prop)}
-                  className={`pointer-events-auto text-left p-3 rounded-2xl transition-all shadow-md flex items-center justify-between gap-2 border cursor-pointer ${
-                    isSelected
-                      ? 'bg-emerald-600 text-white border-emerald-400 scale-105 shadow-xl ring-4 ring-emerald-500/30'
-                      : 'bg-white/95 text-slate-800 hover:bg-white border-slate-200/90 hover:scale-102'
-                  }`}
-                >
-                  <div className="min-w-0">
-                    <p className="text-[10px] font-bold uppercase truncate opacity-80">{prop.city}</p>
-                    <p className="text-xs font-black truncate">{formatPrice(prop.price_per_night)}</p>
-                  </div>
-                  <MapPinIcon className={`w-4 h-4 shrink-0 ${isSelected ? 'text-white' : 'text-emerald-600'}`} />
-                </button>
-              );
-            })}
-          </div>
-
+        {/* Selector Mapa / Satélite */}
+        <div className="absolute top-4 right-4 z-[400] flex items-center bg-white/95 backdrop-blur-md p-1 rounded-xl border border-slate-200 shadow-md text-[11px] font-bold">
+          <button
+            type="button"
+            onClick={() => setMapStyle('modern')}
+            className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
+              mapStyle === 'modern'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <MapIcon className="w-3.5 h-3.5" />
+            <span>Mapa</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMapStyle('satellite')}
+            className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
+              mapStyle === 'satellite'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <GlobeAltIcon className="w-3.5 h-3.5" />
+            <span>Satélite</span>
+          </button>
         </div>
 
         {/* Tarjeta de Vista Previa Emergente del Alojamiento Seleccionado */}
         {selectedProperty && (
-          <div className="absolute bottom-6 left-6 right-6 max-w-sm mx-auto bg-white/95 backdrop-blur-md rounded-3xl p-4 shadow-2xl border border-slate-100 flex gap-4 items-center animate-in slide-in-from-bottom-4 duration-200">
+          <div className="absolute bottom-5 left-4 right-4 z-[400] max-w-sm mx-auto bg-white/95 backdrop-blur-md rounded-3xl p-4 shadow-2xl border border-slate-200 flex gap-4 items-center animate-in slide-in-from-bottom-4 duration-200">
             <div className="relative w-24 h-24 rounded-2xl overflow-hidden bg-slate-100 shrink-0">
               <img
                 src={selectedProperty.image_url || '/placeholder.jpg'}
@@ -112,8 +242,11 @@ export default function ExplorationMap({ properties }: ExplorationMapProps) {
 
             <div className="flex-1 min-w-0 space-y-1">
               <div className="flex justify-between items-start">
-                <h4 className="text-xs font-extrabold text-slate-900 truncate pr-2">{selectedProperty.title}</h4>
+                <h4 className="text-xs font-extrabold text-slate-900 truncate pr-2">
+                  {selectedProperty.title}
+                </h4>
                 <button
+                  type="button"
                   onClick={() => setSelectedProperty(null)}
                   className="text-slate-400 hover:text-slate-600 p-0.5"
                 >
@@ -121,17 +254,21 @@ export default function ExplorationMap({ properties }: ExplorationMapProps) {
                 </button>
               </div>
 
-              <p className="text-[11px] text-slate-500 font-medium">📍 {selectedProperty.city}</p>
-              
+              <p className="text-[11px] text-slate-500 font-medium truncate">
+                📍 {selectedProperty.address || selectedProperty.city}
+              </p>
+
               <div className="pt-1 flex items-center justify-between">
                 <div>
                   <span className="text-[9px] uppercase font-bold text-slate-400 block">Noche</span>
-                  <span className="text-xs font-black text-slate-900">{formatPrice(selectedProperty.price_per_night)}</span>
+                  <span className="text-xs font-black text-slate-900">
+                    {formatPrice(Number(selectedProperty.price_per_night) || 0)}
+                  </span>
                 </div>
 
                 <Link
                   href={`/alojamientos/${selectedProperty.id}`}
-                  className="px-3 py-1.5 bg-emerald-500 hover:bg-emerald-600 text-white text-[11px] font-bold rounded-xl flex items-center gap-1 transition-all shadow-sm"
+                  className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold rounded-xl flex items-center gap-1 transition-all shadow-sm"
                 >
                   <span>Ver</span>
                   <ArrowRightIcon className="w-3 h-3" />
@@ -140,7 +277,6 @@ export default function ExplorationMap({ properties }: ExplorationMapProps) {
             </div>
           </div>
         )}
-
       </div>
     </div>
   );

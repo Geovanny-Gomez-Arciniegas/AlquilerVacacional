@@ -69,6 +69,52 @@ export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
   const query = (searchParams.get('q') || '').trim();
   const mapsUrl = (searchParams.get('mapsUrl') || '').trim();
+  const reverseLat = searchParams.get('lat');
+  const reverseLng = searchParams.get('lng');
+
+  // Caso 0: Geocodificación inversa (lat, lng -> dirección legible)
+  if (reverseLat !== null && reverseLng !== null) {
+    const lat = Number(reverseLat);
+    const lng = Number(reverseLng);
+    if (!isValidLatLng(lat, lng)) {
+      return NextResponse.json({ error: 'Coordenadas inválidas.' }, { status: 400 });
+    }
+
+    try {
+      const revUrl = new URL('https://nominatim.openstreetmap.org/reverse');
+      revUrl.searchParams.set('format', 'jsonv2');
+      revUrl.searchParams.set('lat', String(lat));
+      revUrl.searchParams.set('lon', String(lng));
+      revUrl.searchParams.set('zoom', '18');
+      revUrl.searchParams.set('addressdetails', '1');
+
+      const res = await fetch(revUrl.toString(), {
+        headers: {
+          'User-Agent': 'EcoBooking-SantaMarta/1.0',
+          'Accept-Language': 'es',
+        },
+        cache: 'no-store',
+      });
+
+      if (!res.ok) {
+        return NextResponse.json({ address: '' });
+      }
+
+      const data = await res.json();
+      const addr = data?.address || {};
+      const parts = [
+        addr.road ? `${addr.road}${addr.house_number ? ` #${addr.house_number}` : ''}` : null,
+        addr.neighbourhood || addr.suburb || addr.quarter || null,
+        addr.city || addr.town || addr.village || null,
+      ].filter(Boolean);
+
+      return NextResponse.json({
+        address: parts.length > 0 ? parts.join(', ') : (data?.display_name || '').split(',').slice(0, 3).join(', '),
+      });
+    } catch {
+      return NextResponse.json({ address: '' });
+    }
+  }
 
   // Caso 1: Extraer coordenadas desde un enlace de Google Maps (incluye enlaces cortos maps.app.goo.gl)
   if (mapsUrl) {

@@ -8,7 +8,15 @@ import {
   MagnifyingGlassIcon,
   LinkIcon,
   ArrowTopRightOnSquareIcon,
+  GlobeAltIcon,
+  MapIcon,
+  SparklesIcon,
 } from '@heroicons/react/24/outline';
+import {
+  createMapTileLayers,
+  createEcoPinIcon,
+  MapLayerStyle,
+} from './map-tiles';
 
 const QUICK_ZONES = [
   { label: 'Santa Marta', lat: 11.2408, lng: -74.199 },
@@ -49,9 +57,19 @@ export default function LocationPicker({
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<LeafletNS.Map | null>(null);
   const markerRef = useRef<LeafletNS.Marker | null>(null);
+  const layersRef = useRef<{
+    modernLayer: LeafletNS.TileLayer;
+    satelliteGroup: LeafletNS.LayerGroup;
+  } | null>(null);
+
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const addressRef = useRef(address);
+  addressRef.current = address;
+  const onAddressChangeRef = useRef(onAddressChange);
+  onAddressChangeRef.current = onAddressChange;
 
+  const [mapStyle, setMapStyle] = useState<MapLayerStyle>('modern');
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<GeocodeResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -60,8 +78,25 @@ export default function LocationPicker({
   const [mapsLinkError, setMapsLinkError] = useState('');
   const [isParsingLink, setIsParsingLink] = useState(false);
   const [isLocating, setIsLocating] = useState(false);
+  const [isDetectingAddress, setIsDetectingAddress] = useState(false);
 
-  // Inicializar mapa interactivo de Leaflet solo en el cliente
+  const detectAddressFromCoords = async (lat: number, lng: number, forceOverwrite = false) => {
+    if (!forceOverwrite && addressRef.current.trim()) return;
+    setIsDetectingAddress(true);
+    try {
+      const res = await fetch(`/api/geocode?lat=${lat}&lng=${lng}`);
+      const data = await res.json();
+      if (data?.address) {
+        onAddressChangeRef.current(data.address);
+      }
+    } catch {
+      // Ignorar errores silenciosamente
+    } finally {
+      setIsDetectingAddress(false);
+    }
+  };
+
+  // Inicializar mapa interactivo moderno solo en el cliente
   useEffect(() => {
     let isMounted = true;
 
@@ -72,55 +107,41 @@ export default function LocationPicker({
 
       const map = L.map(mapContainerRef.current, {
         center: [defaultLat, defaultLng],
-        zoom: latitude !== null && longitude !== null ? 15 : 12,
+        zoom: latitude !== null && longitude !== null ? 16 : 13,
         zoomControl: true,
       });
 
-      L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-        attribution: '&copy; OpenStreetMap',
-        maxZoom: 19,
-      }).addTo(map);
-
-      const pinIcon = L.divIcon({
-        className: 'ecobooking-map-pin',
-        html: `<div style="width:32px;height:32px;display:flex;align-items:center;justify-content:center;transform:translate(-50%,-100%);">
-          <div style="width:28px;height:28px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:#059669;border:3px solid #ffffff;box-shadow:0 4px 12px rgba(0,0,0,0.35);display:flex;align-items:center;justify-content:center;">
-            <div style="width:8px;height:8px;border-radius:50%;background:#ffffff;"></div>
-          </div>
-        </div>`,
-        iconSize: [0, 0],
-        iconAnchor: [0, 0],
-      });
+      const layers = createMapTileLayers(L);
+      layers.modernLayer.addTo(map);
+      layersRef.current = layers;
 
       const marker = L.marker([defaultLat, defaultLng], {
         draggable: true,
-        icon: pinIcon,
+        icon: createEcoPinIcon(L, true),
       }).addTo(map);
 
       marker.on('dragend', () => {
         const pos = marker.getLatLng();
-        onChangeRef.current({
-          lat: Number(pos.lat.toFixed(6)),
-          lng: Number(pos.lng.toFixed(6)),
-        });
+        const lat = Number(pos.lat.toFixed(6));
+        const lng = Number(pos.lng.toFixed(6));
+        onChangeRef.current({ lat, lng });
+        detectAddressFromCoords(lat, lng, false);
       });
 
       map.on('click', (e: LeafletNS.LeafletMouseEvent) => {
-        const { lat, lng } = e.latlng;
+        const lat = Number(e.latlng.lat.toFixed(6));
+        const lng = Number(e.latlng.lng.toFixed(6));
         marker.setLatLng([lat, lng]);
-        onChangeRef.current({
-          lat: Number(lat.toFixed(6)),
-          lng: Number(lng.toFixed(6)),
-        });
+        onChangeRef.current({ lat, lng });
+        detectAddressFromCoords(lat, lng, false);
       });
 
       mapRef.current = map;
       markerRef.current = marker;
 
-      // Ajustar tamaño después de que termine la animación del modal
       setTimeout(() => {
         if (isMounted) map.invalidateSize();
-      }, 200);
+      }, 220);
     };
 
     initMap();
@@ -131,11 +152,27 @@ export default function LocationPicker({
         mapRef.current.remove();
         mapRef.current = null;
         markerRef.current = null;
+        layersRef.current = null;
       }
     };
   }, []);
 
-  // Sincronizar posición del pin cuando cambian lat/lng desde botones, buscador o enlace
+  // Cambiar entre capa Moderna y Satélite al instante
+  useEffect(() => {
+    const map = mapRef.current;
+    const layers = layersRef.current;
+    if (!map || !layers) return;
+
+    if (mapStyle === 'satellite') {
+      if (map.hasLayer(layers.modernLayer)) map.removeLayer(layers.modernLayer);
+      if (!map.hasLayer(layers.satelliteGroup)) layers.satelliteGroup.addTo(map);
+    } else {
+      if (map.hasLayer(layers.satelliteGroup)) map.removeLayer(layers.satelliteGroup);
+      if (!map.hasLayer(layers.modernLayer)) layers.modernLayer.addTo(map);
+    }
+  }, [mapStyle]);
+
+  // Sincronizar pin cuando cambian coordenadas externamente
   useEffect(() => {
     if (latitude === null || longitude === null) return;
     if (markerRef.current && mapRef.current) {
@@ -145,23 +182,25 @@ export default function LocationPicker({
         Math.abs(current.lng - longitude) > 0.00001
       ) {
         markerRef.current.setLatLng([latitude, longitude]);
-        mapRef.current.setView([latitude, longitude], Math.max(mapRef.current.getZoom(), 15), {
+        mapRef.current.setView([latitude, longitude], Math.max(mapRef.current.getZoom(), 16), {
           animate: true,
         });
       }
     }
   }, [latitude, longitude]);
 
-  const selectPoint = (lat: number, lng: number, newAddress?: string) => {
+  const selectPoint = (lat: number, lng: number, newAddress?: string, autoDetect = false) => {
     const cleanLat = Number(lat.toFixed(6));
     const cleanLng = Number(lng.toFixed(6));
     onChange({ lat: cleanLat, lng: cleanLng });
     if (newAddress) {
       onAddressChange(newAddress);
+    } else if (autoDetect) {
+      detectAddressFromCoords(cleanLat, cleanLng, false);
     }
     if (markerRef.current && mapRef.current) {
       markerRef.current.setLatLng([cleanLat, cleanLng]);
-      mapRef.current.setView([cleanLat, cleanLng], 15, { animate: true });
+      mapRef.current.setView([cleanLat, cleanLng], 16, { animate: true });
     }
   };
 
@@ -195,7 +234,7 @@ export default function LocationPicker({
         setMapsLinkError(data?.error || 'No se pudieron leer coordenadas de ese enlace.');
         return;
       }
-      selectPoint(data.coords.lat, data.coords.lng);
+      selectPoint(data.coords.lat, data.coords.lng, undefined, true);
       setMapsLinkInput('');
     } catch {
       setMapsLinkError('Error al procesar el enlace de Google Maps.');
@@ -213,7 +252,7 @@ export default function LocationPicker({
     setMapsLinkError('');
     navigator.geolocation.getCurrentPosition(
       (pos) => {
-        selectPoint(pos.coords.latitude, pos.coords.longitude);
+        selectPoint(pos.coords.latitude, pos.coords.longitude, undefined, true);
         setIsLocating(false);
       },
       () => {
@@ -231,12 +270,12 @@ export default function LocationPicker({
     <div className="space-y-3 p-4 rounded-2xl border border-slate-200 bg-slate-50/70">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <label className="text-xs font-extrabold text-slate-700 flex items-center gap-1.5">
+          <label className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
             <MapPinIcon className="w-4 h-4 text-emerald-600" />
-            <span>Ubicación en Google Maps</span>
+            <span>Ubicación Exacta en el Mapa</span>
           </label>
           <p className="text-[11px] text-slate-500">
-            Haz clic en el mapa, arrastra el marcador, busca la dirección o pega un enlace de Google Maps.
+            Cambia a <strong>Satélite</strong> para ver edificios y playas, haz clic o arrastra el pin verde.
           </p>
         </div>
 
@@ -244,7 +283,7 @@ export default function LocationPicker({
           type="button"
           onClick={handleUseCurrentLocation}
           disabled={isLocating}
-          className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-[11px] font-bold text-slate-700 hover:text-emerald-700 transition-colors shrink-0"
+          className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-[11px] font-bold text-slate-700 hover:text-emerald-700 transition-colors shrink-0 shadow-sm"
         >
           {isLocating ? 'Ubicando...' : '📍 Mi ubicación'}
         </button>
@@ -265,7 +304,7 @@ export default function LocationPicker({
                   handleSearchAddress();
                 }
               }}
-              placeholder="Buscar dirección o sector (ej. El Rodadero, Carrera 2 Santa Marta...)"
+              placeholder="Buscar dirección o sector (ej. El Rodadero, Pozos Colorados...)"
               className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-emerald-500"
             />
           </div>
@@ -346,18 +385,63 @@ export default function LocationPicker({
         ))}
       </div>
 
-      {/* Mapa interactivo (Leaflet) */}
-      <div
-        ref={mapContainerRef}
-        className="w-full h-56 sm:h-64 rounded-2xl overflow-hidden border border-slate-200 shadow-inner bg-slate-100 z-0"
-      />
+      {/* Contenedor del Mapa Moderno + Selector Mapa / Satélite */}
+      <div className="relative rounded-2xl overflow-hidden border border-slate-200 shadow-sm bg-slate-100">
+        <div ref={mapContainerRef} className="w-full h-64 sm:h-72 z-0" />
+
+        {/* Selector de estilo Mapa / Satélite */}
+        <div className="absolute top-3 right-3 z-[400] flex items-center bg-white/95 backdrop-blur-md p-1 rounded-xl border border-slate-200 shadow-md text-[11px] font-bold">
+          <button
+            type="button"
+            onClick={() => setMapStyle('modern')}
+            className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
+              mapStyle === 'modern'
+                ? 'bg-slate-900 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <MapIcon className="w-3.5 h-3.5" />
+            <span>Mapa</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setMapStyle('satellite')}
+            className={`px-2.5 py-1 rounded-lg flex items-center gap-1 transition-all ${
+              mapStyle === 'satellite'
+                ? 'bg-emerald-600 text-white shadow-sm'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            <GlobeAltIcon className="w-3.5 h-3.5" />
+            <span>Satélite</span>
+          </button>
+        </div>
+
+        {/* Guía flotante inferior */}
+        <div className="pointer-events-none absolute bottom-3 left-3 z-[400] bg-slate-900/80 text-white text-[10px] font-semibold px-2.5 py-1 rounded-full backdrop-blur-md">
+          Toca el mapa o arrastra el pin verde
+        </div>
+      </div>
 
       {/* Dirección de referencia y coordenadas */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-1">
-        <div className="sm:col-span-2">
-          <label className="block text-[11px] font-bold text-slate-600 mb-1">
-            Dirección o referencia (opcional)
-          </label>
+      <div className="space-y-2.5 pt-1">
+        <div>
+          <div className="flex items-center justify-between mb-1">
+            <label className="block text-[11px] font-bold text-slate-600">
+              Dirección o referencia (opcional)
+            </label>
+            {hasExactCoords && (
+              <button
+                type="button"
+                disabled={isDetectingAddress}
+                onClick={() => detectAddressFromCoords(latitude, longitude, true)}
+                className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 hover:text-emerald-800"
+              >
+                <SparklesIcon className="w-3 h-3" />
+                <span>{isDetectingAddress ? 'Detectando...' : 'Detectar del pin'}</span>
+              </button>
+            )}
+          </div>
           <input
             type="text"
             value={address}
@@ -367,18 +451,18 @@ export default function LocationPicker({
           />
         </div>
 
-        <div className="flex items-center justify-between gap-2 sm:col-span-2 bg-white border border-slate-200 rounded-xl px-3 py-2">
+        <div className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-xl px-3 py-2">
           <div className="text-[11px] text-slate-600">
             {hasExactCoords ? (
               <span>
-                Coordenadas guardadas:{' '}
+                Ubicación fijada:{' '}
                 <strong className="text-slate-800">
                   {latitude.toFixed(5)}, {longitude.toFixed(5)}
                 </strong>
               </span>
             ) : (
               <span className="text-amber-700 font-medium">
-                Toca el mapa para fijar la ubicación exacta del alojamiento.
+                Toca el mapa para guardar la ubicación exacta del alojamiento.
               </span>
             )}
           </div>
@@ -388,7 +472,7 @@ export default function LocationPicker({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 shrink-0"
           >
-            <span>Ver en Google Maps</span>
+            <span>Abrir en Google Maps</span>
             <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
           </a>
         </div>
