@@ -48,6 +48,7 @@ export default function LocationPicker({
   latitude,
   longitude,
   address,
+  city,
   onChange,
   onAddressChange,
 }: LocationPickerProps) {
@@ -73,6 +74,8 @@ export default function LocationPicker({
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<GeocodeResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
+  const [hasSearched, setHasSearched] = useState(false);
+  const [lastSearchedQuery, setLastSearchedQuery] = useState('');
 
   const [mapsLinkInput, setMapsLinkInput] = useState('');
   const [mapsLinkError, setMapsLinkError] = useState('');
@@ -206,16 +209,24 @@ export default function LocationPicker({
 
   const handleSearchAddress = async () => {
     const q = searchQuery.trim();
-    if (q.length < 3) return;
+    if (q.length < 2) return;
 
     setIsSearching(true);
+    setHasSearched(false);
+    setLastSearchedQuery(q);
     setMapsLinkError('');
     try {
-      const res = await fetch(`/api/geocode?q=${encodeURIComponent(q)}`);
+      const params = new URLSearchParams({ q });
+      if (city?.trim()) {
+        params.set('city', city.trim());
+      }
+      const res = await fetch(`/api/geocode?${params.toString()}`);
       const data = await res.json();
       setSearchResults(Array.isArray(data?.results) ? data.results : []);
+      setHasSearched(true);
     } catch {
       setSearchResults([]);
+      setHasSearched(true);
     } finally {
       setIsSearching(false);
     }
@@ -297,29 +308,32 @@ export default function LocationPicker({
             <input
               type="text"
               value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (hasSearched) setHasSearched(false);
+              }}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') {
                   e.preventDefault();
                   handleSearchAddress();
                 }
               }}
-              placeholder="Buscar dirección o sector (ej. El Rodadero, Pozos Colorados...)"
+              placeholder="Buscar dirección, hotel o sector (ej. El Rodadero, Pozos Colorados...)"
               className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-emerald-500"
             />
           </div>
           <button
             type="button"
             onClick={handleSearchAddress}
-            disabled={isSearching || searchQuery.trim().length < 3}
+            disabled={isSearching || searchQuery.trim().length < 2}
             className="px-3.5 py-2 bg-slate-900 hover:bg-emerald-600 disabled:bg-slate-300 text-white rounded-xl text-xs font-bold transition-colors shrink-0"
           >
-            {isSearching ? '...' : 'Buscar'}
+            {isSearching ? 'Buscando...' : 'Buscar'}
           </button>
         </div>
 
         {searchResults.length > 0 && (
-          <ul className="bg-white border border-slate-200 rounded-xl shadow-md divide-y divide-slate-100 max-h-40 overflow-y-auto text-xs">
+          <ul className="bg-white border border-slate-200 rounded-xl shadow-md divide-y divide-slate-100 max-h-44 overflow-y-auto text-xs">
             {searchResults.map((res, idx) => (
               <li key={`${res.lat}-${res.lng}-${idx}`}>
                 <button
@@ -328,6 +342,7 @@ export default function LocationPicker({
                     selectPoint(res.lat, res.lng, res.displayName.split(',').slice(0, 2).join(', '));
                     setSearchResults([]);
                     setSearchQuery('');
+                    setHasSearched(false);
                   }}
                   className="w-full text-left px-3 py-2 hover:bg-emerald-50 text-slate-700 transition-colors line-clamp-2"
                 >
@@ -336,6 +351,27 @@ export default function LocationPicker({
               </li>
             ))}
           </ul>
+        )}
+
+        {hasSearched && !isSearching && lastSearchedQuery && (
+          <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-xl bg-amber-50/90 border border-amber-200/80 text-[11px] text-amber-900">
+            <span>
+              {searchResults.length === 0
+                ? `No encontramos "${lastSearchedQuery}" en el buscador rápido.`
+                : '¿No ves el edificio o hotel exacto?'}
+            </span>
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+                city ? `${lastSearchedQuery}, ${city}, Colombia` : `${lastSearchedQuery}, Colombia`
+              )}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 font-extrabold text-emerald-700 hover:underline shrink-0"
+            >
+              <span>Buscar en Google Maps y copiar enlace</span>
+              <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
+            </a>
+          </div>
         )}
       </div>
 

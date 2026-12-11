@@ -3,49 +3,31 @@ import type * as LeafletNS from 'leaflet';
 export type MapLayerStyle = 'modern' | 'satellite';
 
 /**
- * Crea capas modernas gratuitas (sin API Key) verificadas visualmente:
- * - 'modern': Esri World Topo Map (estética limpia, moderna y muy legible)
- * - 'satellite': Esri World Imagery (vista aérea HD) + etiquetas transparentes de vías y lugares
+ * Capas de mapa en español con todas las etiquetas de lugares cercanos
+ * (hoteles, playas, restaurantes, parques, edificios y calles) sin API Key:
+ * - 'modern': Google Maps Roadmap (lyrs=m, hl=es)
+ * - 'satellite': Google Maps Híbrido Satélite + etiquetas (lyrs=y, hl=es)
  */
 export function createMapTileLayers(L: typeof LeafletNS) {
   const modernLayer = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Topo_Map/MapServer/tile/{z}/{y}/{x}',
+    'https://mt{s}.google.com/vt/lyrs=m&hl=es&x={x}&y={y}&z={z}',
     {
-      maxZoom: 19,
-      attribution: 'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, OpenStreetMap',
+      subdomains: ['0', '1', '2', '3'],
+      maxZoom: 20,
+      attribution: '&copy; Google Maps',
     }
   );
 
-  const satelliteImagery = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+  const satelliteLayer = L.tileLayer(
+    'https://mt{s}.google.com/vt/lyrs=y&hl=es&x={x}&y={y}&z={z}',
     {
-      maxZoom: 19,
-      attribution: 'Imagery &copy; Esri',
+      subdomains: ['0', '1', '2', '3'],
+      maxZoom: 20,
+      attribution: '&copy; Google Maps',
     }
   );
 
-  const satelliteRoads = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
-    {
-      maxZoom: 19,
-      pane: 'overlayPane',
-      opacity: 0.9,
-    }
-  );
-
-  const satellitePlaces = L.tileLayer(
-    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
-    {
-      maxZoom: 19,
-      pane: 'overlayPane',
-    }
-  );
-
-  const satelliteGroup = L.layerGroup([
-    satelliteImagery,
-    satelliteRoads,
-    satellitePlaces,
-  ]);
+  const satelliteGroup = L.layerGroup([satelliteLayer]);
 
   return { modernLayer, satelliteGroup };
 }
