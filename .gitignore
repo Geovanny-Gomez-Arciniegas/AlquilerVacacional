@@ -15,19 +15,39 @@
 # production
 /build
 
-# misc
+# misc & OS
 .DS_Store
-*.pem
+Thumbs.db
+Desktop.ini
 
-# debug
+# debug & logs
 npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
+pnpm-debug.log*
+*.log
 
-# local env files
-.env*.local
+# local & environment files (bloquear cualquier .env excepto la plantilla .env.example)
 .env
-notas.txt
+.env.*
+!.env.example
+
+# security: keys, certificates, credentials & database dumps
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+*.jks
+*credentials*.json
+*service-account*.json
+secrets.*
+*.sql
+*.dump
+*.bak
+*.sqlite
+*.sqlite3
+*.db
 
 # vercel
 .vercel
@@ -35,6 +55,17 @@ notas.txt
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# IDE & local notes
+.idea/
+*.swp
+*.swo
+.vscode/*
+!.vscode/settings.json
+notas.txt
+
+# local uploads
+/public/uploads/*
 
 # documentation
 arquitectura_decisiones.md

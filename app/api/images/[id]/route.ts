@@ -13,9 +13,9 @@ const ALLOWED_IMAGE_TYPES = new Set([
 
 export async function GET(
   _request: Request,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
-  const { id } = params;
+  const { id } = await params;
 
   if (!id || !UUID_REGEX.test(id)) {
     return NextResponse.json({ error: 'ID de imagen inválido.' }, { status: 400 });

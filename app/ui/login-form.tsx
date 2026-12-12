@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, useRef } from 'react';
+import { useState, useRef, useActionState } from 'react';
 import { useRouter } from 'next/navigation';
-import { useFormState, useFormStatus } from 'react-dom';
+import { useFormStatus } from 'react-dom';
 import { authenticate, registerUser } from '@/app/lib/actions';
 import {
   AtSymbolIcon,
@@ -21,7 +21,7 @@ export default function LoginForm() {
   const [activeTab, setActiveTab] = useState<'login' | 'register'>('login');
   
   // Estado del formulario de login (NextAuth authenticate)
-  const [loginError, dispatchLogin] = useFormState(authenticate, undefined);
+  const [loginError, dispatchLogin] = useActionState(authenticate, undefined);
 
   // Estado del formulario de registro
   const [registerRole, setRegisterRole] = useState<'guest' | 'host'>('guest');

@@ -1,3 +1,0 @@
-En la actualidad estoy utilizando 
-pnpm para ejecutar pnpm dev
-usar pnpm run dev para iniciar el servidor en modo desarrollo

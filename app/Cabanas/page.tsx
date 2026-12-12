@@ -45,7 +45,7 @@ async function CabanasPageContent({
 export default async function Page({
   searchParams,
 }: {
-  searchParams?: {
+  searchParams?: Promise<{
     query?: string;
     page?: string;
     minPrice?: string;
@@ -56,23 +56,24 @@ export default async function Page({
     amenities?: string;
     startDate?: string;
     endDate?: string;
-  };
+  }>;
 }) {
-  const currentPage = Number(searchParams?.page) || 1;
+  const resolvedSearchParams = (await searchParams) || {};
+  const currentPage = Number(resolvedSearchParams.page) || 1;
 
   const filters: PropertyFilters = {
-    query: searchParams?.query || '',
-    minPrice: searchParams?.minPrice ? Number(searchParams.minPrice) : undefined,
-    maxPrice: searchParams?.maxPrice ? Number(searchParams.maxPrice) : undefined,
-    guests: searchParams?.guests ? Number(searchParams.guests) : undefined,
-    bedrooms: searchParams?.bedrooms ? Number(searchParams.bedrooms) : undefined,
-    bathrooms: searchParams?.bathrooms ? Number(searchParams.bathrooms) : undefined,
-    amenities: searchParams?.amenities ? searchParams.amenities.split(',') : undefined,
-    startDate: searchParams?.startDate || '',
-    endDate: searchParams?.endDate || '',
+    query: resolvedSearchParams.query || '',
+    minPrice: resolvedSearchParams.minPrice ? Number(resolvedSearchParams.minPrice) : undefined,
+    maxPrice: resolvedSearchParams.maxPrice ? Number(resolvedSearchParams.maxPrice) : undefined,
+    guests: resolvedSearchParams.guests ? Number(resolvedSearchParams.guests) : undefined,
+    bedrooms: resolvedSearchParams.bedrooms ? Number(resolvedSearchParams.bedrooms) : undefined,
+    bathrooms: resolvedSearchParams.bathrooms ? Number(resolvedSearchParams.bathrooms) : undefined,
+    amenities: resolvedSearchParams.amenities ? resolvedSearchParams.amenities.split(',') : undefined,
+    startDate: resolvedSearchParams.startDate || '',
+    endDate: resolvedSearchParams.endDate || '',
   };
 
-  const keyString = JSON.stringify(searchParams || {});
+  const keyString = JSON.stringify(resolvedSearchParams);
 
   return (
     <Suspense 
