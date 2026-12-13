@@ -74,12 +74,12 @@ export async function createProperty(formData: FormData, hostId: string) {
 
     const propertyId = insertedProperty.rows[0].id;
 
-    // Insertar imágenes (la primera marcada como is_primary = true)
+    // Insertar imágenes respetando el orden definido (la primera marcada como is_primary = true)
     for (let i = 0; i < allImageUrls.length; i++) {
       const isPrimary = i === 0;
       await sql`
-        INSERT INTO images (property_id, url, is_primary)
-        VALUES (${propertyId}, ${allImageUrls[i]}, ${isPrimary})
+        INSERT INTO images (property_id, url, is_primary, display_order)
+        VALUES (${propertyId}, ${allImageUrls[i]}, ${isPrimary}, ${i})
       `;
     }
 
@@ -157,8 +157,8 @@ export async function updateProperty(id: string, formData: FormData) {
       for (let i = 0; i < allImageUrls.length; i++) {
         const isPrimary = i === 0;
         await sql`
-          INSERT INTO images (property_id, url, is_primary)
-          VALUES (${id}, ${allImageUrls[i]}, ${isPrimary})
+          INSERT INTO images (property_id, url, is_primary, display_order)
+          VALUES (${id}, ${allImageUrls[i]}, ${isPrimary}, ${i})
         `;
       }
     }

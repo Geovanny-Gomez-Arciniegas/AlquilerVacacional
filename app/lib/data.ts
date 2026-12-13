@@ -252,6 +252,8 @@ export async function fetchPropertyById(id: string) {
     return null;
   }
   try {
+    await ensureDynamicPricingSchema();
+
     const propertyData = await sql`
       SELECT 
         p.*,
@@ -270,7 +272,7 @@ export async function fetchPropertyById(id: string) {
       SELECT *
       FROM images
       WHERE property_id = ${id}
-      ORDER BY is_primary DESC, created_at ASC
+      ORDER BY is_primary DESC, display_order ASC, created_at ASC
     `;
 
     const property = propertyData.rows[0];

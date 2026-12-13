@@ -14,7 +14,8 @@ import {
 } from '@heroicons/react/24/outline';
 import { createProperty, updateProperty, deleteProperty, simulateBooking } from '@/app/lib/actions';
 import { compressAndConvertToWebP } from '@/app/lib/image-optimizer';
-import { PhotoIcon, ArrowUpTrayIcon, XMarkIcon, CheckBadgeIcon } from '@heroicons/react/24/outline';
+import { ArrowUpTrayIcon } from '@heroicons/react/24/outline';
+import SortableImageGrid from '@/app/ui/sortable-image-grid';
 import GuestCountInput from '@/app/ui/guest-count-input';
 import {
   BedroomCountInput,
@@ -160,15 +161,18 @@ export default function DashboardClient({
     setFormAmenities(property.amenities || []);
     setIsModalOpen(true);
 
-    // Cargar galería completa de imágenes para esta propiedad
+    // Cargar galería completa de imágenes para esta propiedad en su orden guardado
     try {
-      const res = await fetch(`/api/properties/${property.id}/images`);
+      const res = await fetch(`/api/properties/${property.id}/images`, { cache: 'no-store' });
       if (res.ok) {
-        const images: Array<{ url: string; is_primary: boolean }> = await res.json();
+        const images: Array<{ url: string; is_primary: boolean; display_order?: number }> = await res.json();
         if (images.length > 0) {
-          // Ordenar dejando la primaria al inicio
-          const sortedUrls = images
-            .sort((a, b) => (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0))
+          const sortedUrls = [...images]
+            .sort(
+              (a, b) =>
+                (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0) ||
+                (a.display_order ?? 0) - (b.display_order ?? 0)
+            )
             .map(i => i.url);
           setUploadedImages(sortedUrls);
         } else if (property.image_url) {
@@ -257,13 +261,6 @@ export default function DashboardClient({
     if (updated.length === 0) {
       setUseDefaultImage(true);
     }
-  };
-
-  const handleSetPrimaryImage = (index: number) => {
-    if (index === 0) return;
-    const item = uploadedImages[index];
-    const rest = uploadedImages.filter((_, i) => i !== index);
-    setUploadedImages([item, ...rest]);
   };
 
   const handleDelete = (id: string) => {
@@ -677,41 +674,13 @@ export default function DashboardClient({
                   </div>
                 )}
 
-                {/* Vista previa de imágenes subidas */}
-                {uploadedImages.length > 0 && (
-                  <div className="space-y-2 pt-2">
-                    <p className="text-[10px] uppercase font-bold text-slate-400">Fotos subidas ({uploadedImages.length}):</p>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      {uploadedImages.map((url, idx) => (
-                        <div key={idx} className="relative aspect-video bg-slate-100 rounded-xl overflow-hidden group border border-slate-200">
-                          <img src={url} alt={`Foto ${idx + 1}`} className="w-full h-full object-cover" />
-
-                          {idx === 0 ? (
-                            <span className="absolute top-1.5 left-1.5 bg-emerald-600 text-white text-[9px] font-extrabold px-2 py-0.5 rounded-md shadow-sm">
-                              Portada
-                            </span>
-                          ) : (
-                            <button
-                              type="button"
-                              onClick={() => handleSetPrimaryImage(idx)}
-                              className="absolute top-1.5 left-1.5 bg-black/60 hover:bg-emerald-600 text-white text-[9px] font-bold px-2 py-0.5 rounded-md backdrop-blur-sm opacity-0 group-hover:opacity-100 transition-opacity"
-                            >
-                              Hacer Portada
-                            </button>
-                          )}
-
-                          <button
-                            type="button"
-                            onClick={() => handleRemoveImage(idx)}
-                            className="absolute top-1.5 right-1.5 bg-black/60 hover:bg-rose-600 text-white p-1 rounded-full backdrop-blur-sm transition-colors"
-                          >
-                            <XMarkIcon className="w-3.5 h-3.5" />
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                {/* Vista previa y ordenamiento de imágenes subidas */}
+                <SortableImageGrid
+                  images={uploadedImages}
+                  onChange={setUploadedImages}
+                  onRemove={handleRemoveImage}
+                  accent="emerald"
+                />
 
                 {/* Opciones Secundarias (Predeterminada o URL) */}
                 <div className="pt-2 border-t border-slate-100">

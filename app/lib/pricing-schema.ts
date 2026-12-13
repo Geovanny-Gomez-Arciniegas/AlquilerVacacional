@@ -26,6 +26,11 @@ export async function ensureDynamicPricingSchema(): Promise<void> {
       `;
 
       await sql`
+        ALTER TABLE images
+          ADD COLUMN IF NOT EXISTS display_order INT NOT NULL DEFAULT 0
+      `;
+
+      await sql`
         CREATE TABLE IF NOT EXISTS property_calendar_days (
           id BIGSERIAL PRIMARY KEY,
           property_id UUID NOT NULL REFERENCES properties(id) ON DELETE CASCADE,
