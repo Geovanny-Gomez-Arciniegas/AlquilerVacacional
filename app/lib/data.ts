@@ -11,11 +11,47 @@ import {
   CalendarDayOverride,
   PricingRule,
   BookedDateRange,
+  ExternalCalendar,
+  ExternalCalendarPlatform,
+  SiblingPropertySummary,
 } from './definitions';
 import { ensureDynamicPricingSchema } from './pricing-schema';
 import { unstable_noStore as noStore } from 'next/cache';
 
 const ITEMS_PER_PAGE = 6;
+
+function isTransientDbError(error: unknown): boolean {
+  if (!error || typeof error !== 'object') return false;
+  const err = error as any;
+  const msg = `${err.message || ''} ${err.sourceError?.message || ''} ${err.sourceError?.cause?.message || ''}`.toLowerCase();
+  const code = String(err.code || err.sourceError?.cause?.code || '');
+  return (
+    code === 'UND_ERR_CONNECT_TIMEOUT' ||
+    code === 'ECONNRESET' ||
+    code === 'ETIMEDOUT' ||
+    code === 'EAI_AGAIN' ||
+    msg.includes('fetch failed') ||
+    msg.includes('connect timeout') ||
+    msg.includes('connection terminated')
+  );
+}
+
+async function withDbRetry<T>(operation: () => Promise<T>, maxRetries = 2): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      return await operation();
+    } catch (error) {
+      lastError = error;
+      if (attempt < maxRetries && isTransientDbError(error)) {
+        await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
+        continue;
+      }
+      throw error;
+    }
+  }
+  throw lastError;
+}
 
 // ==========================================
 // PROPERTIES
@@ -58,56 +94,76 @@ export async function fetchFilteredProperties(
   const hasDateFilter = Boolean(startDate && endDate);
 
   try {
-    let data;
-    if (hasDateFilter) {
-      data = await sql<PropertyWithPrimaryImage>`
-        SELECT 
-          p.id, 
-          p.title, 
-          p.city, 
-          p.country, 
-          p.address,
-          p.latitude,
-          p.longitude,
-          p.category,
-          p.price_per_night, 
-          p.max_guests,
-          p.bedrooms,
-          p.bathrooms,
-          p.amenities,
-          p.rating,
-          u.name AS host_name,
-          i.url AS image_url
-        FROM properties p
-        LEFT JOIN users u ON p.host_id = u.id
-        LEFT JOIN images i ON p.id = i.property_id AND i.is_primary = true
-        WHERE
-          (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
-          (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
-          (p.price_per_night >= ${minPrice}) AND
-          (p.price_per_night <= ${maxPrice}) AND
-          (p.max_guests >= ${guests}) AND
-          (p.bedrooms >= ${bedrooms}) AND
-          (p.bathrooms >= ${bathrooms}) AND
-          NOT EXISTS (
-            SELECT 1 FROM bookings b
-            WHERE b.property_id = p.id
-              AND b.status != 'cancelled'
-              AND b.start_date < ${endDate}::date
-              AND b.end_date > ${startDate}::date
-          ) AND
-          NOT EXISTS (
-            SELECT 1 FROM property_calendar_days c
-            WHERE c.property_id = p.id
-              AND c.status IN ('blocked', 'hold')
-              AND c.calendar_date >= ${startDate}::date
-              AND c.calendar_date < ${endDate}::date
-          )
-        ORDER BY p.created_at DESC
-        LIMIT ${ITEMS_PER_PAGE} OFFSET ${offset}
-      `;
-    } else {
-      data = await sql<PropertyWithPrimaryImage>`
+    const data = await withDbRetry(async () => {
+      if (hasDateFilter) {
+        await ensureDynamicPricingSchema();
+        return sql<PropertyWithPrimaryImage>`
+          SELECT 
+            p.id, 
+            p.title, 
+            p.city, 
+            p.country, 
+            p.address,
+            p.latitude,
+            p.longitude,
+            p.category,
+            p.price_per_night, 
+            p.max_guests,
+            p.bedrooms,
+            p.bathrooms,
+            p.amenities,
+            p.rating,
+            u.name AS host_name,
+            i.url AS image_url
+          FROM properties p
+          LEFT JOIN users u ON p.host_id = u.id
+          LEFT JOIN images i ON p.id = i.property_id AND i.is_primary = true
+          WHERE
+            (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
+            (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
+            (p.price_per_night >= ${minPrice}) AND
+            (p.price_per_night <= ${maxPrice}) AND
+            (p.max_guests >= ${guests}) AND
+            (p.bedrooms >= ${bedrooms}) AND
+            (p.bathrooms >= ${bathrooms}) AND
+            NOT EXISTS (
+              SELECT 1 FROM bookings b
+              LEFT JOIN properties bp ON bp.id = b.property_id
+              WHERE b.status != 'cancelled'
+                AND b.start_date < ${endDate}::date
+                AND b.end_date > ${startDate}::date
+                AND (
+                  b.property_id = p.id
+                  OR (
+                    p.inventory_unit_id IS NOT NULL
+                    AND (b.inventory_unit_id = p.inventory_unit_id OR bp.inventory_unit_id = p.inventory_unit_id)
+                  )
+                )
+            ) AND
+            NOT EXISTS (
+              SELECT 1 FROM property_calendar_days c
+              LEFT JOIN properties cp ON cp.id = c.property_id
+              WHERE c.status IN ('blocked', 'hold')
+                AND c.calendar_date >= ${startDate}::date
+                AND c.calendar_date < ${endDate}::date
+                AND (
+                  c.property_id = p.id
+                  OR (p.inventory_unit_id IS NOT NULL AND cp.inventory_unit_id = p.inventory_unit_id)
+                )
+            ) AND
+            NOT EXISTS (
+              SELECT 1 FROM external_calendar_events e
+              WHERE p.inventory_unit_id IS NOT NULL
+                AND e.inventory_unit_id = p.inventory_unit_id
+                AND e.start_date < ${endDate}::date
+                AND e.end_date > ${startDate}::date
+            )
+          ORDER BY p.created_at DESC
+          LIMIT ${ITEMS_PER_PAGE} OFFSET ${offset}
+        `;
+      }
+
+      return sql<PropertyWithPrimaryImage>`
         SELECT 
           p.id, 
           p.title, 
@@ -139,7 +195,7 @@ export async function fetchFilteredProperties(
         ORDER BY p.created_at DESC
         LIMIT ${ITEMS_PER_PAGE} OFFSET ${offset}
       `;
-    }
+    });
 
     let rows = data.rows;
 
@@ -193,6 +249,7 @@ export async function fetchPropertiesPages(
   try {
     let count;
     if (hasDateFilter) {
+      await ensureDynamicPricingSchema();
       count = await sql`
         SELECT COUNT(*)
         FROM properties p
@@ -206,17 +263,35 @@ export async function fetchPropertiesPages(
           (p.bathrooms >= ${bathrooms}) AND
           NOT EXISTS (
             SELECT 1 FROM bookings b
-            WHERE b.property_id = p.id
-              AND b.status != 'cancelled'
+            LEFT JOIN properties bp ON bp.id = b.property_id
+            WHERE b.status != 'cancelled'
               AND b.start_date < ${endDate}::date
               AND b.end_date > ${startDate}::date
+              AND (
+                b.property_id = p.id
+                OR (
+                  p.inventory_unit_id IS NOT NULL
+                  AND (b.inventory_unit_id = p.inventory_unit_id OR bp.inventory_unit_id = p.inventory_unit_id)
+                )
+              )
           ) AND
           NOT EXISTS (
             SELECT 1 FROM property_calendar_days c
-            WHERE c.property_id = p.id
-              AND c.status IN ('blocked', 'hold')
+            LEFT JOIN properties cp ON cp.id = c.property_id
+            WHERE c.status IN ('blocked', 'hold')
               AND c.calendar_date >= ${startDate}::date
               AND c.calendar_date < ${endDate}::date
+              AND (
+                c.property_id = p.id
+                OR (p.inventory_unit_id IS NOT NULL AND cp.inventory_unit_id = p.inventory_unit_id)
+              )
+          ) AND
+          NOT EXISTS (
+            SELECT 1 FROM external_calendar_events e
+            WHERE p.inventory_unit_id IS NOT NULL
+              AND e.inventory_unit_id = p.inventory_unit_id
+              AND e.start_date < ${endDate}::date
+              AND e.end_date > ${startDate}::date
           )
       `;
     } else {
@@ -294,6 +369,7 @@ export async function fetchPropertyById(id: string) {
 export async function fetchHostProperties(hostId: string) {
   noStore();
   try {
+    await ensureDynamicPricingSchema();
     const data = await sql<PropertyWithPrimaryImage>`
       SELECT 
         p.id, 
@@ -309,6 +385,12 @@ export async function fetchHostProperties(hostId: string) {
         p.min_price_floor,
         p.max_price_ceiling,
         p.min_nights_default,
+        p.inventory_unit_id,
+        iu.name AS inventory_unit_name,
+        COALESCE(
+          (SELECT COUNT(*)::int FROM properties sp WHERE sp.inventory_unit_id = p.inventory_unit_id),
+          1
+        ) AS shared_versions_count,
         p.max_guests,
         p.bedrooms,
         p.bathrooms,
@@ -317,6 +399,7 @@ export async function fetchHostProperties(hostId: string) {
         p.description,
         i.url AS image_url
       FROM properties p
+      LEFT JOIN inventory_units iu ON p.inventory_unit_id = iu.id
       LEFT JOIN images i ON p.id = i.property_id AND i.is_primary = true
       WHERE p.host_id = ${hostId}
       ORDER BY p.created_at DESC
@@ -561,19 +644,26 @@ function formatSqlDateOnly(value: unknown): string {
 
 export interface PropertyPricingBundle {
   propertyId: string;
+  hostId?: string;
   basePrice: number;
   weekendPrice: number | null;
   minPriceFloor: number | null;
   maxPriceCeiling: number | null;
   minNightsDefault: number;
   timezone: string;
+  inventoryUnitId: string | null;
+  inventoryUnitName: string | null;
+  icalToken: string | null;
+  siblingProperties: SiblingPropertySummary[];
+  externalCalendars: ExternalCalendar[];
   overrides: CalendarDayOverride[];
   rules: PricingRule[];
   bookedRanges: BookedDateRange[];
 }
 
 export async function fetchPropertyPricingBundle(
-  propertyId: string
+  propertyId: string,
+  options?: { throwOnError?: boolean }
 ): Promise<PropertyPricingBundle | null> {
   noStore();
   if (!propertyId || !UUID_REGEX.test(propertyId)) {
@@ -581,23 +671,37 @@ export async function fetchPropertyPricingBundle(
   }
 
   try {
-    await ensureDynamicPricingSchema();
+    await withDbRetry(() => ensureDynamicPricingSchema());
 
-    const [propRes, overridesRes, rulesRes, bookingsRes] = await Promise.all([
-      sql`
-        SELECT
-          id,
-          price_per_night,
-          weekend_price,
-          min_price_floor,
-          max_price_ceiling,
-          min_nights_default,
-          timezone
-        FROM properties
-        WHERE id = ${propertyId}
-        LIMIT 1
-      `,
-      sql`
+    const propRes = await withDbRetry(() => sql`
+      SELECT
+        p.id,
+        p.host_id,
+        p.price_per_night,
+        p.weekend_price,
+        p.min_price_floor,
+        p.max_price_ceiling,
+        p.min_nights_default,
+        p.timezone,
+        p.inventory_unit_id,
+        iu.name AS inventory_unit_name,
+        iu.ical_token
+      FROM properties p
+      LEFT JOIN inventory_units iu ON p.inventory_unit_id = iu.id
+      WHERE p.id = ${propertyId}
+      LIMIT 1
+    `);
+
+    if (propRes.rows.length === 0) {
+      return null;
+    }
+
+    const prop = propRes.rows[0];
+    const unitId = prop.inventory_unit_id ? String(prop.inventory_unit_id) : null;
+
+    // Lote 1: consultas principales (reducimos concurrencia simultánea para evitar timeouts en cold-start de Neon)
+    const [ownOverridesRes, rulesRes, bookingsRes] = await Promise.all([
+      withDbRetry(() => sql`
         SELECT
           id,
           property_id,
@@ -610,8 +714,8 @@ export async function fetchPropertyPricingBundle(
         WHERE property_id = ${propertyId}
           AND calendar_date >= CURRENT_DATE - INTERVAL '1 day'
         ORDER BY calendar_date ASC
-      `,
-      sql`
+      `),
+      withDbRetry(() => sql`
         SELECT
           id,
           property_id,
@@ -627,32 +731,128 @@ export async function fetchPropertyPricingBundle(
         FROM pricing_rules
         WHERE property_id = ${propertyId}
         ORDER BY priority DESC, created_at DESC
-      `,
-      sql`
-        SELECT start_date, end_date
-        FROM bookings
-        WHERE property_id = ${propertyId}
-          AND status != 'cancelled'
-          AND end_date >= CURRENT_DATE
-        ORDER BY start_date ASC
-      `,
+      `),
+      withDbRetry(() =>
+        unitId
+          ? sql`
+              SELECT DISTINCT b.id, b.start_date, b.end_date, bp.title AS booked_title
+              FROM bookings b
+              LEFT JOIN properties bp ON bp.id = b.property_id
+              WHERE b.status != 'cancelled'
+                AND b.end_date >= CURRENT_DATE
+                AND (
+                  b.property_id = ${propertyId}
+                  OR b.inventory_unit_id = ${unitId}
+                  OR bp.inventory_unit_id = ${unitId}
+                )
+              ORDER BY b.start_date ASC
+            `
+          : sql`
+              SELECT id, start_date, end_date, NULL::text AS booked_title
+              FROM bookings
+              WHERE property_id = ${propertyId}
+                AND status != 'cancelled'
+                AND end_date >= CURRENT_DATE
+              ORDER BY start_date ASC
+            `
+      ),
     ]);
 
-    if (propRes.rows.length === 0) {
-      return null;
+    // Lote 2: datos de unidad compartida e iCal externo (solo si el alojamiento tiene unidad física vinculada)
+    const [sharedBlocksRes, externalEventsRes, externalCalsRes, siblingsRes] = unitId
+      ? await Promise.all([
+          withDbRetry(() => sql`
+            SELECT c.calendar_date, c.status, c.note
+            FROM property_calendar_days c
+            INNER JOIN properties cp ON cp.id = c.property_id
+            WHERE cp.inventory_unit_id = ${unitId}
+              AND c.property_id != ${propertyId}
+              AND c.status IN ('blocked', 'hold')
+              AND c.calendar_date >= CURRENT_DATE - INTERVAL '1 day'
+            ORDER BY c.calendar_date ASC
+          `),
+          withDbRetry(() => sql`
+            SELECT
+              e.start_date,
+              e.end_date,
+              e.summary,
+              ec.platform,
+              ec.name AS calendar_name
+            FROM external_calendar_events e
+            INNER JOIN external_calendars ec ON ec.id = e.external_calendar_id
+            WHERE e.inventory_unit_id = ${unitId}
+              AND e.end_date >= CURRENT_DATE
+            ORDER BY e.start_date ASC
+          `),
+          withDbRetry(() => sql`
+            SELECT
+              id,
+              inventory_unit_id,
+              platform,
+              name,
+              ical_url,
+              last_synced_at,
+              last_sync_status,
+              last_sync_error,
+              events_count
+            FROM external_calendars
+            WHERE inventory_unit_id = ${unitId}
+            ORDER BY created_at ASC
+          `),
+          withDbRetry(() => sql`
+            SELECT id, title, price_per_night, category
+            FROM properties
+            WHERE inventory_unit_id = ${unitId}
+            ORDER BY created_at ASC
+          `),
+        ])
+      : [
+          { rows: [] as any[] },
+          { rows: [] as any[] },
+          { rows: [] as any[] },
+          { rows: [] as any[] },
+        ];
+
+    const overrideMap = new Map<string, CalendarDayOverride>();
+    for (const row of ownOverridesRes.rows) {
+      const dateStr = formatSqlDateOnly(row.calendar_date);
+      overrideMap.set(dateStr, {
+        id: String(row.id),
+        property_id: String(row.property_id),
+        calendar_date: dateStr,
+        status: (row.status || 'available') as CalendarDayOverride['status'],
+        custom_price: row.custom_price !== null ? Number(row.custom_price) : null,
+        min_stay: row.min_stay !== null ? Number(row.min_stay) : null,
+        note: row.note ? String(row.note) : null,
+      });
     }
 
-    const prop = propRes.rows[0];
+    // Propagar bloqueos manuales desde versiones hermanas sin alterar precios propios
+    for (const row of sharedBlocksRes.rows) {
+      const dateStr = formatSqlDateOnly(row.calendar_date);
+      const existing = overrideMap.get(dateStr);
+      if (existing) {
+        if (existing.status === 'available') {
+          existing.status = (row.status || 'blocked') as CalendarDayOverride['status'];
+          if (!existing.note && row.note) {
+            existing.note = String(row.note);
+          }
+        }
+      } else {
+        overrideMap.set(dateStr, {
+          property_id: propertyId,
+          calendar_date: dateStr,
+          status: (row.status || 'blocked') as CalendarDayOverride['status'],
+          custom_price: null,
+          min_stay: null,
+          note: row.note ? String(row.note) : 'Bloqueado en calendario compartido',
+        });
+      }
+    }
 
-    const overrides: CalendarDayOverride[] = overridesRes.rows.map((row) => ({
-      id: String(row.id),
-      property_id: String(row.property_id),
-      calendar_date: formatSqlDateOnly(row.calendar_date),
-      status: (row.status || 'available') as CalendarDayOverride['status'],
-      custom_price: row.custom_price !== null ? Number(row.custom_price) : null,
-      min_stay: row.min_stay !== null ? Number(row.min_stay) : null,
-      note: row.note ? String(row.note) : null,
-    }));
+    const overrides = Array.from(overrideMap.values()).sort((a, b) =>
+      a.calendar_date.localeCompare(b.calendar_date)
+    );
 
     const rules: PricingRule[] = rulesRes.rows.map((row) => ({
       id: String(row.id),
@@ -668,25 +868,66 @@ export async function fetchPropertyPricingBundle(
       is_active: Boolean(row.is_active),
     }));
 
-    const bookedRanges: BookedDateRange[] = bookingsRes.rows.map((row) => ({
+    const ecoBookedRanges: BookedDateRange[] = bookingsRes.rows.map((row) => ({
       start_date: formatSqlDateOnly(row.start_date),
       end_date: formatSqlDateOnly(row.end_date),
+      source: 'ecobooking',
+      label: row.booked_title ? `Reserva EcoBooking (${row.booked_title})` : 'Reserva EcoBooking',
+    }));
+
+    const extBookedRanges: BookedDateRange[] = externalEventsRes.rows.map((row) => ({
+      start_date: formatSqlDateOnly(row.start_date),
+      end_date: formatSqlDateOnly(row.end_date),
+      source: (row.platform || 'other') as ExternalCalendarPlatform,
+      label: `${row.calendar_name || row.platform || 'Externo'}${row.summary ? ` · ${row.summary}` : ''}`,
+    }));
+
+    const bookedRanges: BookedDateRange[] = [...ecoBookedRanges, ...extBookedRanges].sort((a, b) =>
+      a.start_date.localeCompare(b.start_date)
+    );
+
+    const externalCalendars: ExternalCalendar[] = externalCalsRes.rows.map((row) => ({
+      id: String(row.id),
+      inventory_unit_id: String(row.inventory_unit_id),
+      platform: (row.platform || 'other') as ExternalCalendarPlatform,
+      name: String(row.name || 'Calendario externo'),
+      ical_url: String(row.ical_url),
+      last_synced_at: row.last_synced_at ? new Date(row.last_synced_at).toISOString() : null,
+      last_sync_status: (row.last_sync_status || 'pending') as ExternalCalendar['last_sync_status'],
+      last_sync_error: row.last_sync_error ? String(row.last_sync_error) : null,
+      events_count: Number(row.events_count) || 0,
+    }));
+
+    const siblingProperties: SiblingPropertySummary[] = siblingsRes.rows.map((row) => ({
+      id: String(row.id),
+      title: String(row.title),
+      price_per_night: Number(row.price_per_night) || 0,
+      category: String(row.category || ''),
     }));
 
     return {
       propertyId: String(prop.id),
+      hostId: prop.host_id ? String(prop.host_id) : undefined,
       basePrice: Number(prop.price_per_night) || 0,
       weekendPrice: prop.weekend_price !== null && prop.weekend_price !== undefined ? Number(prop.weekend_price) : null,
       minPriceFloor: prop.min_price_floor !== null && prop.min_price_floor !== undefined ? Number(prop.min_price_floor) : null,
       maxPriceCeiling: prop.max_price_ceiling !== null && prop.max_price_ceiling !== undefined ? Number(prop.max_price_ceiling) : null,
       minNightsDefault: Number(prop.min_nights_default) || 1,
       timezone: String(prop.timezone || 'America/Bogota'),
+      inventoryUnitId: unitId,
+      inventoryUnitName: prop.inventory_unit_name ? String(prop.inventory_unit_name) : null,
+      icalToken: prop.ical_token ? String(prop.ical_token) : null,
+      siblingProperties,
+      externalCalendars,
       overrides,
       rules,
       bookedRanges,
     };
   } catch (error) {
     console.error('Database Error in fetchPropertyPricingBundle:', error);
+    if (options?.throwOnError) {
+      throw error;
+    }
     return null;
   }
 }
