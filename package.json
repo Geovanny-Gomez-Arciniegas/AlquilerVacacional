@@ -40,6 +40,8 @@
     "@typescript-eslint/eslint-plugin": "^7.18.0",
     "@typescript-eslint/parser": "^7.18.0",
     "@vercel/style-guide": "^6.0.0",
+    "baseline-browser-mapping": "^2.11.44",
+    "caniuse-lite": "^1.0.30001834",
     "dotenv": "^16.4.5",
     "eslint": "^9.39.5",
     "eslint-config-next": "16.5.1",

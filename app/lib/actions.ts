@@ -9,11 +9,109 @@ import { calculateStayQuote } from './pricing-engine';
 import { ensureDynamicPricingSchema } from './pricing-schema';
 import { addDaysToDateString, getNightsBetween } from './utils';
 import {
+  generateIcalToken,
+  syncExternalCalendarById,
+  syncUnitExternalCalendars,
+  validateExternalIcalUrl,
+} from './ical';
+import {
   CalendarDayStatus,
+  ExternalCalendarPlatform,
   PricingAdjustmentType,
   PricingRuleConditions,
   PricingRuleType,
 } from './definitions';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function ensureInventoryUnitForProperty(propertyId: string): Promise<{
+  unitId: string;
+  unitName: string;
+  icalToken: string;
+}> {
+  await ensureDynamicPricingSchema();
+
+  const propRes = await sql`
+    SELECT p.id, p.host_id, p.title, p.inventory_unit_id, iu.name AS unit_name, iu.ical_token
+    FROM properties p
+    LEFT JOIN inventory_units iu ON iu.id = p.inventory_unit_id
+    WHERE p.id = ${propertyId}
+    LIMIT 1
+  `;
+
+  if (propRes.rows.length === 0) {
+    throw new Error('El alojamiento seleccionado no existe.');
+  }
+
+  const row = propRes.rows[0];
+  if (row.inventory_unit_id && row.ical_token) {
+    return {
+      unitId: String(row.inventory_unit_id),
+      unitName: String(row.unit_name || row.title),
+      icalToken: String(row.ical_token),
+    };
+  }
+
+  const unitName = String(row.title || 'Alojamiento compartido').slice(0, 150);
+  const icalToken = generateIcalToken();
+  const inserted = await sql`
+    INSERT INTO inventory_units (host_id, name, ical_token)
+    VALUES (${row.host_id}, ${unitName}, ${icalToken})
+    RETURNING id, name, ical_token
+  `;
+
+  const unitId = String(inserted.rows[0].id);
+
+  await sql`
+    UPDATE properties
+    SET inventory_unit_id = ${unitId}
+    WHERE id = ${propertyId}
+  `;
+
+  // Asociar reservas activas existentes de esta propiedad al calendario maestro
+  await sql`
+    UPDATE bookings
+    SET inventory_unit_id = ${unitId}
+    WHERE property_id = ${propertyId}
+      AND inventory_unit_id IS NULL
+      AND status != 'cancelled'
+  `;
+
+  return {
+    unitId,
+    unitName: String(inserted.rows[0].name),
+    icalToken: String(inserted.rows[0].ical_token),
+  };
+}
+
+async function revalidatePropertyAndSiblings(propertyId: string, unitId?: string | null) {
+  revalidatePath('/host');
+  revalidatePath('/admin');
+  revalidatePath('/');
+  revalidatePath(`/alojamientos/${propertyId}`);
+
+  let resolvedUnitId = unitId ?? null;
+  if (!resolvedUnitId && UUID_REGEX.test(propertyId)) {
+    const unitRes = await sql`
+      SELECT inventory_unit_id FROM properties WHERE id = ${propertyId} LIMIT 1
+    `;
+    resolvedUnitId = unitRes.rows[0]?.inventory_unit_id
+      ? String(unitRes.rows[0].inventory_unit_id)
+      : null;
+  }
+
+  if (resolvedUnitId) {
+    const siblings = await sql`
+      SELECT id FROM properties WHERE inventory_unit_id = ${resolvedUnitId}
+    `;
+    for (const sib of siblings.rows) {
+      const sibId = String(sib.id);
+      if (sibId !== propertyId) {
+        revalidatePath(`/alojamientos/${sibId}`);
+      }
+    }
+  }
+}
 
 
 const DEFAULT_IMAGES: Record<string, string> = {
@@ -66,9 +164,32 @@ export async function createProperty(formData: FormData, hostId: string) {
 
   try {
     await ensureDynamicPricingSchema();
+
+    // Resolver vinculación opcional a calendario maestro compartido
+    const rawLinkPropertyId = String(formData.get('linkToPropertyId') || '').trim();
+    const rawInventoryUnitId = String(formData.get('inventoryUnitId') || '').trim();
+    let resolvedUnitId: string | null = null;
+
+    if (rawLinkPropertyId && UUID_REGEX.test(rawLinkPropertyId)) {
+      const sourceProp = await sql`
+        SELECT id, host_id FROM properties WHERE id = ${rawLinkPropertyId} LIMIT 1
+      `;
+      if (sourceProp.rows.length > 0 && String(sourceProp.rows[0].host_id) === String(hostId)) {
+        const unit = await ensureInventoryUnitForProperty(rawLinkPropertyId);
+        resolvedUnitId = unit.unitId;
+      }
+    } else if (rawInventoryUnitId && UUID_REGEX.test(rawInventoryUnitId)) {
+      const unitCheck = await sql`
+        SELECT id FROM inventory_units WHERE id = ${rawInventoryUnitId} AND host_id = ${hostId} LIMIT 1
+      `;
+      if (unitCheck.rows.length > 0) {
+        resolvedUnitId = String(unitCheck.rows[0].id);
+      }
+    }
+
     const insertedProperty = await sql`
-      INSERT INTO properties (host_id, title, description, city, country, address, latitude, longitude, category, price_per_night, max_guests, bedrooms, bathrooms, amenities, rating)
-      VALUES (${hostId}, ${title}, ${description}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${capacity}, ${bedrooms}, ${bathrooms}, ${`{${amenities.join(',')}}`}, 5.0)
+      INSERT INTO properties (host_id, title, description, city, country, address, latitude, longitude, category, price_per_night, max_guests, bedrooms, bathrooms, amenities, rating, inventory_unit_id)
+      VALUES (${hostId}, ${title}, ${description}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${capacity}, ${bedrooms}, ${bathrooms}, ${`{${amenities.join(',')}}`}, 5.0, ${resolvedUnitId})
       RETURNING id
     `;
 
@@ -83,8 +204,7 @@ export async function createProperty(formData: FormData, hostId: string) {
       `;
     }
 
-    revalidatePath('/host');
-    revalidatePath('/');
+    await revalidatePropertyAndSiblings(propertyId, resolvedUnitId);
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to create property.');
@@ -133,6 +253,66 @@ export async function updateProperty(id: string, formData: FormData) {
 
   try {
     await ensureDynamicPricingSchema();
+
+    const currentPropRes = await sql`
+      SELECT host_id, inventory_unit_id FROM properties WHERE id = ${id} LIMIT 1
+    `;
+    const currentHostId = currentPropRes.rows[0]?.host_id
+      ? String(currentPropRes.rows[0].host_id)
+      : null;
+    const previousUnitId = currentPropRes.rows[0]?.inventory_unit_id
+      ? String(currentPropRes.rows[0].inventory_unit_id)
+      : null;
+
+    const calendarLinkMode = String(formData.get('calendarLinkMode') || 'keep');
+    const rawLinkPropertyId = String(formData.get('linkToPropertyId') || '').trim();
+    const rawInventoryUnitId = String(formData.get('inventoryUnitId') || '').trim();
+
+    let nextUnitId: string | null = previousUnitId;
+    if (calendarLinkMode === 'independent') {
+      nextUnitId = null;
+    } else if (calendarLinkMode === 'link_property' && rawLinkPropertyId && UUID_REGEX.test(rawLinkPropertyId) && rawLinkPropertyId !== id) {
+      const targetProp = await sql`
+        SELECT id, host_id FROM properties WHERE id = ${rawLinkPropertyId} LIMIT 1
+      `;
+      if (targetProp.rows.length > 0 && (!currentHostId || String(targetProp.rows[0].host_id) === currentHostId)) {
+        const unit = await ensureInventoryUnitForProperty(rawLinkPropertyId);
+        nextUnitId = unit.unitId;
+      }
+    } else if (calendarLinkMode === 'link_unit' && rawInventoryUnitId && UUID_REGEX.test(rawInventoryUnitId)) {
+      const unitCheck = await sql`
+        SELECT id FROM inventory_units WHERE id = ${rawInventoryUnitId} LIMIT 1
+      `;
+      if (unitCheck.rows.length > 0) {
+        nextUnitId = String(unitCheck.rows[0].id);
+      }
+    }
+
+    // Si cambia de unidad compartida, verificar que no existan reservas futuras superpuestas con el grupo destino
+    if (nextUnitId && nextUnitId !== previousUnitId) {
+      const conflictCheck = await sql`
+        SELECT 1
+        FROM bookings b1
+        INNER JOIN bookings b2
+          ON b2.status != 'cancelled'
+         AND b2.end_date >= CURRENT_DATE
+         AND b1.start_date < b2.end_date
+         AND b1.end_date > b2.start_date
+        LEFT JOIN properties bp2 ON bp2.id = b2.property_id
+        WHERE b1.property_id = ${id}
+          AND b1.status != 'cancelled'
+          AND b1.end_date >= CURRENT_DATE
+          AND b2.property_id != ${id}
+          AND (b2.inventory_unit_id = ${nextUnitId} OR bp2.inventory_unit_id = ${nextUnitId})
+        LIMIT 1
+      `;
+      if (conflictCheck.rows.length > 0) {
+        throw new Error(
+          'No se puede vincular al calendario compartido porque ya existen reservas futuras superpuestas entre ambas versiones.'
+        );
+      }
+    }
+
     await sql`
       UPDATE properties
       SET 
@@ -148,9 +328,21 @@ export async function updateProperty(id: string, formData: FormData) {
         max_guests = ${capacity},
         bedrooms = ${bedrooms},
         bathrooms = ${bathrooms},
-        amenities = ${`{${amenities.join(',')}}`}
+        amenities = ${`{${amenities.join(',')}}`},
+        inventory_unit_id = ${nextUnitId}
       WHERE id = ${id}
     `;
+
+    // Sincronizar inventory_unit_id en reservas activas de esta propiedad cuando cambia su vinculación
+    if (nextUnitId !== previousUnitId) {
+      await sql`
+        UPDATE bookings
+        SET inventory_unit_id = ${nextUnitId}
+        WHERE property_id = ${id}
+          AND status != 'cancelled'
+          AND end_date >= CURRENT_DATE
+      `;
+    }
 
     if (allImageUrls.length > 0) {
       await sql`DELETE FROM images WHERE property_id = ${id}`;
@@ -163,13 +355,13 @@ export async function updateProperty(id: string, formData: FormData) {
       }
     }
 
-    revalidatePath('/host');
-    revalidatePath('/admin');
-    revalidatePath('/');
-    revalidatePath(`/alojamientos/${id}`);
-  } catch (error) {
+    await revalidatePropertyAndSiblings(id, nextUnitId);
+    if (previousUnitId && previousUnitId !== nextUnitId) {
+      await revalidatePropertyAndSiblings(id, previousUnitId);
+    }
+  } catch (error: any) {
     console.error('Database Error:', error);
-    throw new Error('Failed to update property.');
+    throw new Error(error?.message || 'Failed to update property.');
   }
 }
 
@@ -261,7 +453,22 @@ export async function createBooking(formData: FormData) {
     throw new Error('Fechas de reserva inválidas.');
   }
 
-  // Recalcular tarifa dinámica de forma autoritativa en servidor (nunca confiar solo en el cliente)
+  // Si el alojamiento tiene calendarios externos (Airbnb/Booking/Vrbo), hacer refresco rápido si lleva >5 min sin sincronizar
+  await ensureDynamicPricingSchema();
+  const unitLookup = await sql`
+    SELECT inventory_unit_id FROM properties WHERE id = ${propertyId} LIMIT 1
+  `;
+  const bookingUnitId = unitLookup.rows[0]?.inventory_unit_id
+    ? String(unitLookup.rows[0].inventory_unit_id)
+    : null;
+
+  if (bookingUnitId) {
+    await syncUnitExternalCalendars(bookingUnitId, { minIntervalSeconds: 300 }).catch((err) => {
+      console.warn('Sincronización previa a reserva omitida:', err?.message || err);
+    });
+  }
+
+  // Recalcular tarifa dinámica y disponibilidad compartida de forma autoritativa en servidor
   const pricingBundle = await fetchPropertyPricingBundle(propertyId);
   if (!pricingBundle) {
     throw new Error('El alojamiento seleccionado no existe.');
@@ -302,8 +509,8 @@ export async function createBooking(formData: FormData) {
 
   try {
     const inserted = await sql`
-      INSERT INTO bookings (property_id, guest_id, start_date, end_date, total_price, status)
-      VALUES (${propertyId}, ${guestId}, ${startDate}, ${endDate}, ${authoritativeTotalPrice}, 'confirmed')
+      INSERT INTO bookings (property_id, inventory_unit_id, guest_id, start_date, end_date, total_price, status)
+      VALUES (${propertyId}, ${bookingUnitId}, ${guestId}, ${startDate}, ${endDate}, ${authoritativeTotalPrice}, 'confirmed')
       RETURNING id
     `;
 
@@ -320,9 +527,8 @@ export async function createBooking(formData: FormData) {
       }
     }
 
-    revalidatePath('/host');
     revalidatePath('/mis-reservas');
-    revalidatePath(`/alojamientos/${propertyId}`);
+    await revalidatePropertyAndSiblings(propertyId, bookingUnitId);
     return { success: true, totalPrice: authoritativeTotalPrice };
   } catch (error: any) {
     // 23P01 = exclusion_violation (doble reserva bloqueada por el constraint GiST en PostgreSQL)
@@ -336,14 +542,24 @@ export async function createBooking(formData: FormData) {
 
 export async function cancelBooking(bookingId: string) {
   try {
+    const bookingRes = await sql`
+      SELECT property_id, inventory_unit_id FROM bookings WHERE id = ${bookingId} LIMIT 1
+    `;
+    const propId = bookingRes.rows[0]?.property_id ? String(bookingRes.rows[0].property_id) : null;
+    const unitId = bookingRes.rows[0]?.inventory_unit_id ? String(bookingRes.rows[0].inventory_unit_id) : null;
+
     await sql`
       UPDATE bookings
       SET status = 'cancelled'
       WHERE id = ${bookingId}
     `;
 
-    revalidatePath('/host');
     revalidatePath('/mis-reservas');
+    if (propId) {
+      await revalidatePropertyAndSiblings(propId, unitId);
+    } else {
+      revalidatePath('/host');
+    }
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to cancel booking.');
@@ -555,6 +771,23 @@ export async function upsertCalendarDateRange(
     throw new Error('Puedes editar hasta 180 días a la vez.');
   }
 
+  const propUnitRes = await sql`
+    SELECT inventory_unit_id FROM properties WHERE id = ${propertyId} LIMIT 1
+  `;
+  const unitId = propUnitRes.rows[0]?.inventory_unit_id
+    ? String(propUnitRes.rows[0].inventory_unit_id)
+    : null;
+
+  const siblingIds: string[] = [];
+  if (unitId) {
+    const sibRes = await sql`
+      SELECT id FROM properties WHERE inventory_unit_id = ${unitId} AND id != ${propertyId}
+    `;
+    for (const r of sibRes.rows) {
+      siblingIds.push(String(r.id));
+    }
+  }
+
   if (clearOverrides) {
     await sql`
       DELETE FROM property_calendar_days
@@ -562,6 +795,18 @@ export async function upsertCalendarDateRange(
         AND calendar_date >= ${startDate}::date
         AND calendar_date <= ${endDate}::date
     `;
+
+    // Si estaba bloqueado en el calendario compartido, liberar bloqueo también en versiones hermanas (sin borrar sus precios propios)
+    for (const sibId of siblingIds) {
+      await sql`
+        UPDATE property_calendar_days
+        SET status = 'available', updated_at = CURRENT_TIMESTAMP
+        WHERE property_id = ${sibId}
+          AND status IN ('blocked', 'hold')
+          AND calendar_date >= ${startDate}::date
+          AND calendar_date <= ${endDate}::date
+      `;
+    }
   } else {
     const cleanPrice = customPrice && Number(customPrice) > 0 ? Math.floor(Number(customPrice)) : null;
     const cleanMinStay = minStay && Number(minStay) > 0 ? Math.floor(Number(minStay)) : null;
@@ -580,12 +825,33 @@ export async function upsertCalendarDateRange(
           note = EXCLUDED.note,
           updated_at = CURRENT_TIMESTAMP
       `;
+
+      // Propagar disponibilidad (bloqueo o desbloqueo) a las versiones hermanas sin tocar sus tarifas personalizadas
+      for (const sibId of siblingIds) {
+        if (status === 'blocked' || status === 'hold') {
+          await sql`
+            INSERT INTO property_calendar_days (property_id, calendar_date, status, note, updated_at)
+            VALUES (${sibId}, ${dateStr}::date, ${status}, ${cleanNote || 'Bloqueado en calendario compartido'}, CURRENT_TIMESTAMP)
+            ON CONFLICT (property_id, calendar_date)
+            DO UPDATE SET
+              status = EXCLUDED.status,
+              note = COALESCE(property_calendar_days.note, EXCLUDED.note),
+              updated_at = CURRENT_TIMESTAMP
+          `;
+        } else {
+          await sql`
+            UPDATE property_calendar_days
+            SET status = 'available', updated_at = CURRENT_TIMESTAMP
+            WHERE property_id = ${sibId}
+              AND calendar_date = ${dateStr}::date
+              AND status IN ('blocked', 'hold')
+          `;
+        }
+      }
     }
   }
 
-  revalidatePath('/host');
-  revalidatePath(`/alojamientos/${propertyId}`);
-  revalidatePath('/');
+  await revalidatePropertyAndSiblings(propertyId, unitId);
   return { success: true };
 }
 
@@ -673,6 +939,145 @@ export async function deletePricingRule(propertyId: string, ruleId: string) {
 
   revalidatePath('/host');
   revalidatePath(`/alojamientos/${propertyId}`);
+  return { success: true };
+}
+
+// ==========================================
+// SHARED CALENDAR & ICAL SYNC ACTIONS
+// ==========================================
+
+export async function enablePropertyIcalExport(propertyId: string) {
+  await assertHostCanManageProperty(propertyId);
+  const unit = await ensureInventoryUnitForProperty(propertyId);
+  await revalidatePropertyAndSiblings(propertyId, unit.unitId);
+  return { success: true, ...unit };
+}
+
+export async function regeneratePropertyIcalToken(propertyId: string) {
+  await assertHostCanManageProperty(propertyId);
+  const unit = await ensureInventoryUnitForProperty(propertyId);
+  const newToken = generateIcalToken();
+
+  await sql`
+    UPDATE inventory_units
+    SET ical_token = ${newToken}
+    WHERE id = ${unit.unitId}
+  `;
+
+  await revalidatePropertyAndSiblings(propertyId, unit.unitId);
+  return { success: true, icalToken: newToken };
+}
+
+export async function renameInventoryUnit(propertyId: string, newName: string) {
+  await assertHostCanManageProperty(propertyId);
+  const cleanName = (newName || '').trim().slice(0, 150);
+  if (!cleanName) {
+    throw new Error('El nombre del calendario compartido no puede estar vacío.');
+  }
+
+  const unit = await ensureInventoryUnitForProperty(propertyId);
+  await sql`
+    UPDATE inventory_units
+    SET name = ${cleanName}
+    WHERE id = ${unit.unitId}
+  `;
+
+  await revalidatePropertyAndSiblings(propertyId, unit.unitId);
+  return { success: true, unitName: cleanName };
+}
+
+export async function addExternalCalendarFeed(
+  propertyId: string,
+  payload: {
+    name: string;
+    platform?: ExternalCalendarPlatform;
+    icalUrl: string;
+  }
+) {
+  await assertHostCanManageProperty(propertyId);
+
+  const validation = validateExternalIcalUrl(payload.icalUrl);
+  if (!validation.valid || !validation.normalizedUrl) {
+    throw new Error(validation.error || 'URL iCal inválida.');
+  }
+
+  const unit = await ensureInventoryUnitForProperty(propertyId);
+  const platform: ExternalCalendarPlatform =
+    payload.platform && payload.platform !== 'other'
+      ? payload.platform
+      : validation.detectedPlatform || 'other';
+  const cleanName =
+    (payload.name || '').trim().slice(0, 110) ||
+    (platform === 'airbnb'
+      ? 'Airbnb'
+      : platform === 'booking'
+        ? 'Booking.com'
+        : platform === 'vrbo'
+          ? 'Vrbo'
+          : platform === 'expedia'
+            ? 'Expedia'
+            : platform === 'google'
+              ? 'Google Calendar'
+              : 'Calendario Externo');
+
+  const inserted = await sql`
+    INSERT INTO external_calendars (inventory_unit_id, platform, name, ical_url)
+    VALUES (${unit.unitId}, ${platform}, ${cleanName}, ${validation.normalizedUrl})
+    RETURNING id
+  `;
+
+  const calendarId = String(inserted.rows[0].id);
+  const syncResult = await syncExternalCalendarById(calendarId);
+
+  await revalidatePropertyAndSiblings(propertyId, unit.unitId);
+  return { success: true, syncResult };
+}
+
+export async function syncPropertyExternalCalendars(propertyId: string) {
+  await assertHostCanManageProperty(propertyId);
+  await ensureDynamicPricingSchema();
+
+  const propRes = await sql`
+    SELECT inventory_unit_id FROM properties WHERE id = ${propertyId} LIMIT 1
+  `;
+  const unitId = propRes.rows[0]?.inventory_unit_id
+    ? String(propRes.rows[0].inventory_unit_id)
+    : null;
+
+  if (!unitId) {
+    return { success: true, results: [] };
+  }
+
+  const results = await syncUnitExternalCalendars(unitId, { minIntervalSeconds: 0 });
+  await revalidatePropertyAndSiblings(propertyId, unitId);
+  return { success: true, results };
+}
+
+export async function deleteExternalCalendarFeed(
+  propertyId: string,
+  externalCalendarId: string
+) {
+  await assertHostCanManageProperty(propertyId);
+  await ensureDynamicPricingSchema();
+
+  const propRes = await sql`
+    SELECT inventory_unit_id FROM properties WHERE id = ${propertyId} LIMIT 1
+  `;
+  const unitId = propRes.rows[0]?.inventory_unit_id
+    ? String(propRes.rows[0].inventory_unit_id)
+    : null;
+
+  if (!unitId) {
+    throw new Error('Este alojamiento no tiene un calendario compartido configurado.');
+  }
+
+  await sql`
+    DELETE FROM external_calendars
+    WHERE id = ${externalCalendarId}
+      AND inventory_unit_id = ${unitId}
+  `;
+
+  await revalidatePropertyAndSiblings(propertyId, unitId);
   return { success: true };
 }
 

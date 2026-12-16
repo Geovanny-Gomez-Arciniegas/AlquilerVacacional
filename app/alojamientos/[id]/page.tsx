@@ -33,6 +33,19 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
     notFound();
   }
 
+  const publicPricingBundle = pricingBundle
+    ? {
+        ...pricingBundle,
+        hostId: undefined,
+        icalToken: null,
+        externalCalendars: [],
+        bookedRanges: pricingBundle.bookedRanges.map((r) => ({
+          start_date: r.start_date,
+          end_date: r.end_date,
+        })),
+      }
+    : null;
+
   const galleryImages = (property.images || []).map((img) => ({
     id: String(img.id),
     url: String(img.url),
@@ -160,7 +173,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
               pricePerNight={Number(property.price_per_night)}
               maxGuests={property.max_guests}
               isLoggedIn={isLoggedIn}
-              pricingBundle={pricingBundle}
+              pricingBundle={publicPricingBundle}
             />
           </div>
         </div>

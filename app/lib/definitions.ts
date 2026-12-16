@@ -29,6 +29,9 @@ export type Property = {
   max_price_ceiling?: number | null;
   min_nights_default?: number;
   timezone?: string;
+  inventory_unit_id?: string | null;
+  inventory_unit_name?: string | null;
+  shared_versions_count?: number;
   max_guests: number;
   bedrooms: number;
   bathrooms: number;
@@ -79,9 +82,38 @@ export type PricingRule = {
   is_active: boolean;
 };
 
+export type ExternalCalendarPlatform =
+  | 'airbnb'
+  | 'booking'
+  | 'vrbo'
+  | 'expedia'
+  | 'google'
+  | 'other';
+
+export type ExternalCalendar = {
+  id: string;
+  inventory_unit_id: string;
+  platform: ExternalCalendarPlatform;
+  name: string;
+  ical_url: string;
+  last_synced_at: string | null;
+  last_sync_status: 'pending' | 'ok' | 'error';
+  last_sync_error: string | null;
+  events_count: number;
+};
+
+export type SiblingPropertySummary = {
+  id: string;
+  title: string;
+  price_per_night: number;
+  category: string;
+};
+
 export type BookedDateRange = {
   start_date: string; // YYYY-MM-DD
   end_date: string;   // YYYY-MM-DD
+  source?: 'ecobooking' | ExternalCalendarPlatform;
+  label?: string;
 };
 
 export type NightlyPriceTier = 'eco_savings' | 'standard' | 'high_demand';

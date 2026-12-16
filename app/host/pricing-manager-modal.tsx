@@ -8,6 +8,10 @@ import {
   SparklesIcon,
   TrashIcon,
   ShieldCheckIcon,
+  ArrowPathIcon,
+  LinkIcon,
+  ClipboardDocumentIcon,
+  CheckIcon,
 } from '@heroicons/react/24/outline';
 import EcoCalendar from '@/app/ui/eco-calendar';
 import type { PropertyPricingBundle } from '@/app/lib/data';
@@ -21,10 +25,17 @@ import {
   createPricingRule,
   togglePricingRule,
   deletePricingRule,
+  enablePropertyIcalExport,
+  regeneratePropertyIcalToken,
+  renameInventoryUnit,
+  addExternalCalendarFeed,
+  syncPropertyExternalCalendars,
+  deleteExternalCalendarFeed,
 } from '@/app/lib/actions';
 import { formatDateSpanish, getLocalTodayDateString } from '@/app/lib/utils';
 import {
   CalendarDayStatus,
+  ExternalCalendarPlatform,
   PricingAdjustmentType,
   PricingRuleType,
 } from '@/app/lib/definitions';
@@ -42,11 +53,19 @@ export default function PricingManagerModal({
   isOpen,
   onClose,
 }: PricingManagerModalProps) {
-  const [activeTab, setActiveTab] = useState<'calendar' | 'base' | 'rules'>('calendar');
+  const [activeTab, setActiveTab] = useState<'calendar' | 'base' | 'rules' | 'sync'>('calendar');
   const [bundle, setBundle] = useState<PropertyPricingBundle | null>(null);
   const [loading, setLoading] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [isPending, startTransition] = useTransition();
+
+  // Estado de sincronización iCal y unidad compartida
+  const [unitNameInput, setUnitNameInput] = useState('');
+  const [extPlatform, setExtPlatform] = useState<ExternalCalendarPlatform>('airbnb');
+  const [extName, setExtName] = useState('');
+  const [extUrl, setExtUrl] = useState('');
+  const [copiedIcal, setCopiedIcal] = useState(false);
+  const [originUrl, setOriginUrl] = useState('');
 
   // Estado del rango seleccionado en el calendario
   const todayStr = getLocalTodayDateString();
@@ -89,12 +108,19 @@ export default function PricingManagerModal({
       setMinPriceFloor(data.minPriceFloor ? String(Math.round(data.minPriceFloor)) : '');
       setMaxPriceCeiling(data.maxPriceCeiling ? String(Math.round(data.maxPriceCeiling)) : '');
       setMinNightsDefault(String(data.minNightsDefault || 1));
+      setUnitNameInput(data.inventoryUnitName || propertyTitle);
     } catch (err: any) {
       setStatusMessage({ type: 'err', text: err?.message || 'Error al cargar datos.' });
     } finally {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      setOriginUrl(window.location.origin);
+    }
+  }, []);
 
   useEffect(() => {
     if (isOpen && propertyId) {
@@ -230,6 +256,161 @@ export default function PricingManagerModal({
     });
   };
 
+  const icalExportUrl =
+    bundle?.icalToken && originUrl ? `${originUrl}/api/ical/${bundle.icalToken}.ics` : '';
+
+  const handleEnableIcalExport = () => {
+    setStatusMessage(null);
+    startTransition(async () => {
+      try {
+        await enablePropertyIcalExport(propertyId);
+        await loadBundle();
+        setStatusMessage({
+          type: 'ok',
+          text: 'Enlace iCal de exportación activado. Ya puedes pegarlo en Airbnb, Booking o Vrbo.',
+        });
+      } catch (err: any) {
+        setStatusMessage({ type: 'err', text: err?.message || 'No se pudo activar el enlace iCal.' });
+      }
+    });
+  };
+
+  const handleCopyIcalUrl = async () => {
+    if (!icalExportUrl) return;
+    try {
+      await navigator.clipboard.writeText(icalExportUrl);
+      setCopiedIcal(true);
+      setTimeout(() => setCopiedIcal(false), 2000);
+    } catch {
+      setStatusMessage({ type: 'err', text: 'No se pudo copiar automáticamente; selecciona y copia el enlace manualmente.' });
+    }
+  };
+
+  const handleRegenerateIcalToken = () => {
+    if (!confirm('¿Regenerar el enlace iCal? El enlace anterior dejará de funcionar en Airbnb/Booking y deberás pegar el nuevo.')) {
+      return;
+    }
+    setStatusMessage(null);
+    startTransition(async () => {
+      try {
+        await regeneratePropertyIcalToken(propertyId);
+        await loadBundle();
+        setStatusMessage({ type: 'ok', text: 'Nuevo enlace iCal generado correctamente.' });
+      } catch (err: any) {
+        setStatusMessage({ type: 'err', text: err?.message || 'Error al regenerar el enlace.' });
+      }
+    });
+  };
+
+  const handleRenameUnit = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!unitNameInput.trim()) return;
+    setStatusMessage(null);
+    startTransition(async () => {
+      try {
+        await renameInventoryUnit(propertyId, unitNameInput);
+        await loadBundle();
+        setStatusMessage({ type: 'ok', text: 'Nombre del calendario compartido actualizado.' });
+      } catch (err: any) {
+        setStatusMessage({ type: 'err', text: err?.message || 'Error al renombrar la unidad.' });
+      }
+    });
+  };
+
+  const handleAddExternalCalendar = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!extUrl.trim()) return;
+    setStatusMessage(null);
+    startTransition(async () => {
+      try {
+        const res = await addExternalCalendarFeed(propertyId, {
+          name: extName,
+          platform: extPlatform,
+          icalUrl: extUrl,
+        });
+        setExtName('');
+        setExtUrl('');
+        await loadBundle();
+        if (res.syncResult.ok) {
+          setStatusMessage({
+            type: 'ok',
+            text: `Calendario "${res.syncResult.name}" conectado: ${res.syncResult.eventsCount} reservas/bloqueos importados.`,
+          });
+        } else {
+          setStatusMessage({
+            type: 'err',
+            text: `Calendario agregado, pero falló la primera lectura: ${res.syncResult.error || 'Error de conexión'}`,
+          });
+        }
+      } catch (err: any) {
+        setStatusMessage({ type: 'err', text: err?.message || 'No se pudo conectar el calendario externo.' });
+      }
+    });
+  };
+
+  const handleManualSyncAll = () => {
+    setStatusMessage(null);
+    startTransition(async () => {
+      try {
+        const res = await syncPropertyExternalCalendars(propertyId);
+        await loadBundle();
+        const okCount = res.results.filter((r) => r.ok).length;
+        const failCount = res.results.length - okCount;
+        const totalEvents = res.results.reduce((acc, r) => acc + r.eventsCount, 0);
+        if (res.results.length === 0) {
+          setStatusMessage({ type: 'ok', text: 'No hay calendarios externos configurados para sincronizar.' });
+        } else if (failCount === 0) {
+          setStatusMessage({
+            type: 'ok',
+            text: `Sincronización completada (${okCount} calendario${okCount === 1 ? '' : 's'}, ${totalEvents} eventos importados).`,
+          });
+        } else {
+          setStatusMessage({
+            type: 'err',
+            text: `Sincronizados ${okCount}, con error ${failCount}. Revisa el detalle en la lista.`,
+          });
+        }
+      } catch (err: any) {
+        setStatusMessage({ type: 'err', text: err?.message || 'Error al sincronizar calendarios.' });
+      }
+    });
+  };
+
+  const handleDeleteExternalCalendar = (calId: string, calName: string) => {
+    if (!confirm(`¿Desconectar "${calName}"? Se eliminarán las fechas bloqueadas importadas de este enlace.`)) {
+      return;
+    }
+    setStatusMessage(null);
+    startTransition(async () => {
+      try {
+        await deleteExternalCalendarFeed(propertyId, calId);
+        await loadBundle();
+        setStatusMessage({ type: 'ok', text: `Calendario "${calName}" desconectado.` });
+      } catch (err: any) {
+        setStatusMessage({ type: 'err', text: err?.message || 'No se pudo desconectar el calendario.' });
+      }
+    });
+  };
+
+  const getPlatformBadge = (platform?: string) => {
+    switch (platform) {
+      case 'airbnb':
+        return { label: 'Airbnb', cls: 'bg-rose-50 text-rose-700 border-rose-200' };
+      case 'booking':
+        return { label: 'Booking.com', cls: 'bg-blue-50 text-blue-700 border-blue-200' };
+      case 'vrbo':
+        return { label: 'Vrbo', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' };
+      case 'expedia':
+        return { label: 'Expedia', cls: 'bg-amber-50 text-amber-800 border-amber-200' };
+      case 'google':
+        return { label: 'Google Calendar', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+      case 'ecobooking':
+        return { label: 'EcoBooking', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' };
+      default:
+        return { label: 'Externo', cls: 'bg-slate-100 text-slate-700 border-slate-200' };
+    }
+  };
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-3 sm:p-4">
       <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden shadow-2xl border border-slate-100">
@@ -288,6 +469,23 @@ export default function PricingManagerModal({
             <SparklesIcon className="w-4 h-4" />
             Reglas y Temporadas
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab('sync')}
+            className={`px-4 py-2.5 text-xs font-bold rounded-t-xl flex items-center gap-1.5 whitespace-nowrap transition-colors ${
+              activeTab === 'sync'
+                ? 'bg-white text-indigo-700 border-t border-x border-slate-200 -mb-px'
+                : 'text-slate-500 hover:text-slate-800'
+            }`}
+          >
+            <ArrowPathIcon className="w-4 h-4" />
+            Sincronizar (Airbnb / Booking)
+            {(bundle?.externalCalendars.length || 0) > 0 && (
+              <span className="ml-0.5 px-1.5 py-0.2 rounded-full bg-indigo-100 text-indigo-700 text-[10px] font-extrabold">
+                {bundle?.externalCalendars.length}
+              </span>
+            )}
+          </button>
         </div>
 
         {/* Contenido */}
@@ -309,7 +507,25 @@ export default function PricingManagerModal({
               Cargando calendario de tarifas...
             </div>
           ) : activeTab === 'calendar' ? (
-            <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
+            <div className="space-y-4">
+              {bundle && bundle.siblingProperties.length > 1 && (
+                <div className="p-3 rounded-2xl bg-indigo-50/80 border border-indigo-200/80 flex flex-wrap items-center justify-between gap-2 text-xs text-indigo-900">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <LinkIcon className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <span className="leading-snug">
+                      <strong>Calendario compartido ({bundle.siblingProperties.length} presentaciones):</strong> las reservas y bloqueos manuales se sincronizan en todas las versiones; las tarifas personalizadas son exclusivas de esta presentación.
+                    </span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setActiveTab('sync')}
+                    className="px-2.5 py-1 rounded-lg bg-white hover:bg-indigo-100 border border-indigo-200 text-[11px] font-bold text-indigo-700 shrink-0"
+                  >
+                    Ver sincronización
+                  </button>
+                </div>
+              )}
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 items-start">
               <div className="md:col-span-7">
                 <EcoCalendar
                   pricingConfig={pricingConfig}
@@ -417,6 +633,7 @@ export default function PricingManagerModal({
                   </button>
                 </div>
               </div>
+              </div>
             </div>
           ) : activeTab === 'base' ? (
             <form onSubmit={handleSaveBaseConfig} className="space-y-4">
@@ -510,7 +727,7 @@ export default function PricingManagerModal({
                 </button>
               </div>
             </form>
-          ) : (
+          ) : activeTab === 'rules' ? (
             <div className="space-y-6">
               {/* Presets de 1 clic para Colombia / Santa Marta */}
               <div className="space-y-2.5">
@@ -720,6 +937,313 @@ export default function PricingManagerModal({
                   </button>
                 </div>
               </form>
+            </div>
+          ) : (
+            /* PESTAÑA DE SINCRONIZACIÓN ICAL Y CALENDARIO COMPARTIDO */
+            <div className="space-y-5">
+              {/* 1. Unidad compartida y presentaciones vinculadas */}
+              <div className="p-4 rounded-2xl border border-indigo-100 bg-indigo-50/40 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <LinkIcon className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-indigo-900">
+                      Calendario Maestro Compartido
+                    </h4>
+                  </div>
+                  <span className="text-[10px] font-bold px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-700">
+                    {bundle && bundle.siblingProperties.length > 0
+                      ? `${bundle.siblingProperties.length} presentación${bundle.siblingProperties.length === 1 ? '' : 'es'} vinculada${bundle.siblingProperties.length === 1 ? '' : 's'}`
+                      : 'Calendario individual'}
+                  </span>
+                </div>
+
+                {bundle?.inventoryUnitId && (
+                  <form onSubmit={handleRenameUnit} className="flex flex-col sm:flex-row gap-2">
+                    <input
+                      type="text"
+                      value={unitNameInput}
+                      onChange={(e) => setUnitNameInput(e.target.value)}
+                      placeholder="Nombre interno de la unidad física (ej. Suite 402)"
+                      className="flex-1 px-3 py-2 bg-white border border-indigo-200 rounded-xl text-xs font-semibold"
+                    />
+                    <button
+                      type="submit"
+                      disabled={isPending}
+                      className="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shrink-0 transition-colors"
+                    >
+                      Renombrar unidad
+                    </button>
+                  </form>
+                )}
+
+                {bundle && bundle.siblingProperties.length > 1 ? (
+                  <div className="space-y-1.5">
+                    <p className="text-[11px] font-bold text-slate-600">
+                      Versiones que comparten este mismo calendario de disponibilidad:
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {bundle.siblingProperties.map((sib) => (
+                        <div
+                          key={sib.id}
+                          className={`p-2.5 rounded-xl border text-xs flex items-center justify-between gap-2 ${
+                            sib.id === propertyId
+                              ? 'bg-white border-emerald-300 ring-1 ring-emerald-200'
+                              : 'bg-white/80 border-slate-200'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="font-bold text-slate-800 truncate">{sib.title}</div>
+                            <div className="text-[10px] text-slate-500">
+                              ${Math.round(sib.price_per_night).toLocaleString('es-CO')} COP / noche
+                            </div>
+                          </div>
+                          {sib.id === propertyId && (
+                            <span className="text-[9px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 shrink-0">
+                              Actual
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p className="text-[11px] text-slate-600 leading-relaxed">
+                    Usa el botón <strong>&ldquo;Crear versión&rdquo;</strong> en la tarjeta del alojamiento para crear otras presentaciones (ej. Plan Romántico, Todo Incluido) con precios y fotos distintos compartiendo este mismo calendario.
+                  </p>
+                )}
+              </div>
+
+              {/* 2. Exportar calendario EcoBooking (.ics) hacia Airbnb / Booking / Vrbo */}
+              <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-3">
+                <div>
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                    1. Exportar calendario de EcoBooking (hacia Airbnb, Booking, Vrbo)
+                  </h4>
+                  <p className="text-[11px] text-slate-500 mt-0.5 leading-relaxed">
+                    Pega este enlace en la sección <strong>Importar calendario (iCal)</strong> de Airbnb, Booking.com, Vrbo o Expedia para bloquear allá las reservas realizadas en cualquiera de tus versiones de EcoBooking.
+                  </p>
+                </div>
+
+                {icalExportUrl ? (
+                  <div className="space-y-2">
+                    <div className="flex flex-col sm:flex-row gap-2">
+                      <input
+                        type="text"
+                        readOnly
+                        value={icalExportUrl}
+                        onFocus={(e) => e.currentTarget.select()}
+                        className="flex-1 px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-[11px] font-mono text-slate-700"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleCopyIcalUrl}
+                        className="px-3.5 py-2 bg-slate-900 hover:bg-emerald-600 text-white rounded-xl text-xs font-bold inline-flex items-center justify-center gap-1.5 shrink-0 transition-colors"
+                      >
+                        {copiedIcal ? (
+                          <>
+                            <CheckIcon className="w-4 h-4 text-emerald-300" />
+                            <span>¡Copiado!</span>
+                          </>
+                        ) : (
+                          <>
+                            <ClipboardDocumentIcon className="w-4 h-4" />
+                            <span>Copiar enlace</span>
+                          </>
+                        )}
+                      </button>
+                    </div>
+                    <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400">
+                      <span>Solo exporta reservas y bloqueos propios de EcoBooking (sin bucles).</span>
+                      <button
+                        type="button"
+                        disabled={isPending}
+                        onClick={handleRegenerateIcalToken}
+                        className="text-rose-500 hover:text-rose-700 font-bold underline shrink-0"
+                      >
+                        Regenerar enlace
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={handleEnableIcalExport}
+                    className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-extrabold transition-colors"
+                  >
+                    {isPending ? 'Generando...' : 'Activar enlace iCal de exportación (.ics)'}
+                  </button>
+                )}
+              </div>
+
+              {/* 3. Importar calendarios externos (Airbnb, Booking.com, Vrbo, etc.) */}
+              <div className="p-4 rounded-2xl border border-slate-200 bg-slate-50/60 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-800">
+                      2. Importar calendarios externos (Airbnb, Booking, Vrbo, etc.)
+                    </h4>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Pega el enlace <strong>Exportar calendario (.ics)</strong> de cada plataforma externa para bloquear automáticamente esas fechas en todas las versiones de este alojamiento.
+                    </p>
+                  </div>
+                  {(bundle?.externalCalendars.length || 0) > 0 && (
+                    <button
+                      type="button"
+                      disabled={isPending}
+                      onClick={handleManualSyncAll}
+                      className="px-3 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 text-white text-xs font-bold inline-flex items-center gap-1.5 shrink-0 transition-colors"
+                    >
+                      <ArrowPathIcon className={`w-3.5 h-3.5 ${isPending ? 'animate-spin' : ''}`} />
+                      <span>Sincronizar ahora</span>
+                    </button>
+                  )}
+                </div>
+
+                {/* Lista de calendarios conectados */}
+                {bundle && bundle.externalCalendars.length > 0 ? (
+                  <div className="space-y-2">
+                    {bundle.externalCalendars.map((cal) => {
+                      const badge = getPlatformBadge(cal.platform);
+                      return (
+                        <div
+                          key={cal.id}
+                          className="p-3 rounded-xl bg-white border border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <span className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full border ${badge.cls}`}>
+                                {badge.label}
+                              </span>
+                              <span className="text-xs font-bold text-slate-800 truncate">{cal.name}</span>
+                              <span
+                                className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                                  cal.last_sync_status === 'ok'
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : cal.last_sync_status === 'error'
+                                      ? 'bg-rose-50 text-rose-700'
+                                      : 'bg-slate-100 text-slate-500'
+                                }`}
+                              >
+                                {cal.last_sync_status === 'ok'
+                                  ? `✓ ${cal.events_count} eventos`
+                                  : cal.last_sync_status === 'error'
+                                    ? 'Error al leer'
+                                    : 'Pendiente'}
+                              </span>
+                            </div>
+                            <p className="text-[10px] text-slate-400 truncate font-mono">{cal.ical_url}</p>
+                            {cal.last_synced_at && (
+                              <p className="text-[10px] text-slate-400">
+                                Última sincronización: {new Date(cal.last_synced_at).toLocaleString('es-CO')}
+                              </p>
+                            )}
+                            {cal.last_sync_error && (
+                              <p className="text-[10px] font-semibold text-rose-600">{cal.last_sync_error}</p>
+                            )}
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={isPending}
+                            onClick={() => handleDeleteExternalCalendar(cal.id, cal.name)}
+                            aria-label={`Desconectar ${cal.name}`}
+                            className="self-end sm:self-center p-1.5 rounded-lg text-rose-500 hover:bg-rose-50 transition-colors shrink-0"
+                          >
+                            <TrashIcon className="w-4 h-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-xs text-slate-400 italic">
+                    Aún no has conectado calendarios externos. Agrega abajo tu enlace .ics de Airbnb, Booking.com, Vrbo, Expedia o Google Calendar.
+                  </p>
+                )}
+
+                {/* Formulario para conectar nuevo calendario externo */}
+                <form onSubmit={handleAddExternalCalendar} className="pt-2 border-t border-slate-200/80 space-y-3">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">Plataforma</label>
+                      <select
+                        value={extPlatform}
+                        onChange={(e) => setExtPlatform(e.target.value as ExternalCalendarPlatform)}
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-semibold"
+                      >
+                        <option value="airbnb">Airbnb</option>
+                        <option value="booking">Booking.com</option>
+                        <option value="vrbo">Vrbo / HomeAway</option>
+                        <option value="expedia">Expedia</option>
+                        <option value="google">Google Calendar</option>
+                        <option value="other">Otra plataforma (iCal .ics)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Nombre identificador (opcional)
+                      </label>
+                      <input
+                        type="text"
+                        value={extName}
+                        onChange={(e) => setExtName(e.target.value)}
+                        placeholder="Ej. Airbnb Suite Principal"
+                        className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                      URL del calendario iCal (.ics) *
+                    </label>
+                    <input
+                      type="url"
+                      required
+                      value={extUrl}
+                      onChange={(e) => setExtUrl(e.target.value)}
+                      placeholder="https://www.airbnb.com/calendar/ical/123456.ics?s=..."
+                      className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-mono"
+                    />
+                  </div>
+                  <div className="flex justify-end">
+                    <button
+                      type="submit"
+                      disabled={isPending}
+                      className="px-4 py-2 bg-slate-900 hover:bg-indigo-600 disabled:opacity-50 text-white rounded-xl text-xs font-bold transition-colors"
+                    >
+                      {isPending ? 'Conectando...' : '+ Conectar y sincronizar'}
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              {/* 4. Próximas fechas ocupadas sincronizadas */}
+              {bundle && bundle.bookedRanges.length > 0 && (
+                <div className="p-4 rounded-2xl border border-slate-200 bg-white space-y-2.5">
+                  <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-600">
+                    Próximas fechas ocupadas en este calendario ({bundle.bookedRanges.length})
+                  </h4>
+                  <div className="max-h-40 overflow-y-auto space-y-1.5 pr-1">
+                    {bundle.bookedRanges.slice(0, 15).map((r, idx) => {
+                      const badge = getPlatformBadge(r.source);
+                      return (
+                        <div
+                          key={`${r.start_date}-${r.end_date}-${idx}`}
+                          className="flex flex-wrap items-center justify-between gap-2 text-[11px] py-1.5 px-2.5 rounded-lg bg-slate-50 border border-slate-100"
+                        >
+                          <span className="font-bold text-slate-700">
+                            {formatDateSpanish(r.start_date)} → {formatDateSpanish(r.end_date)}
+                          </span>
+                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${badge.cls}`}>
+                            {r.label || badge.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </div>

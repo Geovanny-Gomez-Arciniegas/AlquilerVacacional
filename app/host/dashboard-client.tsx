@@ -11,6 +11,8 @@ import {
   CalendarDaysIcon,
   MagnifyingGlassIcon,
   SparklesIcon,
+  DocumentDuplicateIcon,
+  LinkIcon,
 } from '@heroicons/react/24/outline';
 import { createProperty, updateProperty, deleteProperty, simulateBooking } from '@/app/lib/actions';
 import { compressAndConvertToWebP } from '@/app/lib/image-optimizer';
@@ -53,6 +55,9 @@ export type HostProperty = {
   rating: number;
   description: string;
   image_url?: string;
+  inventory_unit_id?: string | null;
+  inventory_unit_name?: string | null;
+  shared_versions_count?: number;
 };
 
 
@@ -116,9 +121,15 @@ export default function DashboardClient({
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [saveError, setSaveError] = useState('');
+  const [creatingVersionFrom, setCreatingVersionFrom] = useState<HostProperty | null>(null);
+  const [calendarLinkMode, setCalendarLinkMode] = useState<'independent' | 'link_property'>('independent');
+  const [linkToPropertyId, setLinkToPropertyId] = useState('');
 
   const handleOpenCreate = () => {
     setEditingProperty(null);
+    setCreatingVersionFrom(null);
+    setSaveError('');
     setFormName('');
     setFormCategory('Cabaña');
     setFormDescription('');
@@ -134,11 +145,75 @@ export default function DashboardClient({
     setUploadedImages([]);
     setUseDefaultImage(true);
     setFormAmenities(['WiFi', 'Aire Acondicionado']);
+    setCalendarLinkMode('independent');
+    setLinkToPropertyId('');
     setIsModalOpen(true);
+  };
+
+  const handleCreateVersion = async (property: HostProperty) => {
+    setEditingProperty(null);
+    setCreatingVersionFrom(property);
+    setSaveError('');
+    setUploadError('');
+    setFormName(`${property.title} — Plan Especial`);
+    setFormCategory((property.category as typeof CATEGORIES[number]) || 'Cabaña');
+    setFormDescription(property.description);
+    setFormLocation(property.city);
+    setFormAddress(property.address || '');
+    setFormLatitude(
+      property.latitude !== null && property.latitude !== undefined ? Number(property.latitude) : null
+    );
+    setFormLongitude(
+      property.longitude !== null && property.longitude !== undefined ? Number(property.longitude) : null
+    );
+    setFormPrice(property.price_per_night);
+    setFormCapacity(property.max_guests);
+    setFormBedrooms(property.bedrooms);
+    setFormBathrooms(property.bathrooms);
+    setFormImage(property.image_url || '');
+    setUseDefaultImage(false);
+    setUploadedImages([]);
+    setFormAmenities(property.amenities || []);
+    setCalendarLinkMode('link_property');
+    setLinkToPropertyId(property.id);
+    setIsModalOpen(true);
+
+    try {
+      const res = await fetch(`/api/properties/${property.id}/images`, { cache: 'no-store' });
+      if (res.ok) {
+        const images: Array<{ url: string; is_primary: boolean; display_order?: number }> = await res.json();
+        if (images.length > 0) {
+          const sortedUrls = [...images]
+            .sort(
+              (a, b) =>
+                (b.is_primary ? 1 : 0) - (a.is_primary ? 1 : 0) ||
+                (a.display_order ?? 0) - (b.display_order ?? 0)
+            )
+            .map((i) => i.url);
+          setUploadedImages(sortedUrls);
+        } else if (property.image_url) {
+          setUploadedImages([property.image_url]);
+        } else {
+          setUseDefaultImage(true);
+        }
+      } else if (property.image_url) {
+        setUploadedImages([property.image_url]);
+      } else {
+        setUseDefaultImage(true);
+      }
+    } catch {
+      if (property.image_url) {
+        setUploadedImages([property.image_url]);
+      } else {
+        setUseDefaultImage(true);
+      }
+    }
   };
 
   const handleOpenEdit = async (property: HostProperty) => {
     setEditingProperty(property);
+    setCreatingVersionFrom(null);
+    setSaveError('');
     setFormName(property.title);
     setFormCategory(property.category as typeof CATEGORIES[number] || 'Cabaña');
     setFormDescription(property.description);
@@ -159,6 +234,21 @@ export default function DashboardClient({
     setUseDefaultImage(false);
     setUploadedImages([]);
     setFormAmenities(property.amenities || []);
+
+    const siblingMatch = property.inventory_unit_id
+      ? properties.find(
+          (p) => p.id !== property.id && p.inventory_unit_id === property.inventory_unit_id
+        )
+      : undefined;
+
+    if (siblingMatch) {
+      setCalendarLinkMode('link_property');
+      setLinkToPropertyId(siblingMatch.id);
+    } else {
+      setCalendarLinkMode('independent');
+      setLinkToPropertyId('');
+    }
+
     setIsModalOpen(true);
 
     // Cargar galería completa de imágenes para esta propiedad en su orden guardado
@@ -295,13 +385,31 @@ export default function DashboardClient({
     uploadedImages.forEach(url => formData.append('imageUrls', url));
     formAmenities.forEach(a => formData.append('amenities', a));
 
+    // Vinculación a calendario maestro compartido
+    if (calendarLinkMode === 'link_property' && linkToPropertyId) {
+      formData.append('calendarLinkMode', 'link_property');
+      formData.append('linkToPropertyId', linkToPropertyId);
+    } else if (editingProperty) {
+      // Si el alojamiento solo tiene 1 versión (su propia unidad iCal sin hermanos), conservar su unidad iCal al editar
+      const hasSharedSiblings = (editingProperty.shared_versions_count || 1) > 1;
+      formData.append('calendarLinkMode', hasSharedSiblings ? 'independent' : 'keep');
+    } else {
+      formData.append('calendarLinkMode', 'independent');
+    }
+
+    setSaveError('');
     startTransition(async () => {
-      if (editingProperty) {
-        await updateProperty(editingProperty.id, formData);
-      } else {
-        await createProperty(formData, hostId);
+      try {
+        if (editingProperty) {
+          await updateProperty(editingProperty.id, formData);
+        } else {
+          await createProperty(formData, hostId);
+        }
+        setIsModalOpen(false);
+        setCreatingVersionFrom(null);
+      } catch (err: any) {
+        setSaveError(err?.message || 'No se pudo guardar el alojamiento. Inténtalo de nuevo.');
       }
-      setIsModalOpen(false);
     });
   };
 
@@ -479,9 +587,18 @@ export default function DashboardClient({
                   <div>
                     <div className="relative aspect-[16/10] bg-slate-100">
                       <img src={property.image_url} alt={property.title} className="w-full h-full object-cover" />
-                      <span className="absolute top-3 left-3 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full">
+                      <span className="absolute top-3 left-3 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full shadow-sm">
                         {property.category}
                       </span>
+                      {(property.shared_versions_count || 1) > 1 && (
+                        <span
+                          title={`Calendario compartido: ${property.inventory_unit_name || 'Unidad física'}`}
+                          className="absolute top-3 right-3 inline-flex items-center gap-1 text-[10px] font-extrabold text-indigo-700 bg-indigo-50/95 border border-indigo-200 px-2.5 py-0.5 rounded-full shadow-sm backdrop-blur-sm"
+                        >
+                          <LinkIcon className="w-3 h-3 shrink-0" />
+                          <span>{property.shared_versions_count} versiones · 1 calendario</span>
+                        </span>
+                      )}
                     </div>
                     <div className="p-5 space-y-2">
                       <h3 className="text-sm font-extrabold text-slate-800 line-clamp-1">{property.title}</h3>
@@ -496,15 +613,24 @@ export default function DashboardClient({
                       <span className="text-[9px] uppercase font-bold text-slate-400">Precio / Noche</span>
                       <div className="text-sm font-extrabold text-slate-800">{formatPrice(property.price_per_night)}</div>
                     </div>
-                    <div className="flex gap-1.5">
+                    <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => handleCreateVersion(property)}
+                        title="Crear otra presentación de este alojamiento compartiendo el mismo calendario"
+                        className="px-2.5 py-2 border border-indigo-200 bg-indigo-50/70 rounded-lg text-indigo-700 hover:bg-indigo-100 transition-colors flex items-center gap-1 text-[11px] font-bold"
+                      >
+                        <DocumentDuplicateIcon className="w-4 h-4 shrink-0" />
+                        <span>Crear versión</span>
+                      </button>
                       <button
                         type="button"
                         onClick={() => setPricingProperty(property)}
-                        title="Tarifas por fecha y calendario"
+                        title="Tarifas por fecha, calendario compartido y sincronización Airbnb/Booking"
                         className="px-2.5 py-2 border border-emerald-200 bg-emerald-50/70 rounded-lg text-emerald-700 hover:bg-emerald-100 transition-colors flex items-center gap-1 text-[11px] font-bold"
                       >
-                        <CalendarDaysIcon className="w-4 h-4" />
-                        <span>Tarifas</span>
+                        <CalendarDaysIcon className="w-4 h-4 shrink-0" />
+                        <span>Tarifas / Sync</span>
                       </button>
                       <button onClick={() => handleOpenEdit(property)} title="Editar alojamiento" className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100">
                         <PencilSquareIcon className="w-4 h-4" />
@@ -577,10 +703,33 @@ export default function DashboardClient({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
           <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
             <div className="px-6 py-4 bg-slate-900 text-white flex justify-between items-center">
-              <h3 className="text-base font-extrabold">{editingProperty ? 'Editar' : 'Nuevo'} Alojamiento</h3>
+              <h3 className="text-base font-extrabold">
+                {editingProperty
+                  ? 'Editar Alojamiento'
+                  : creatingVersionFrom
+                    ? 'Crear Nueva Versión (Calendario Compartido)'
+                    : 'Nuevo Alojamiento'}
+              </h3>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white">✕</button>
             </div>
             <form onSubmit={handleSaveProperty} className="overflow-y-auto p-6 space-y-6">
+              {creatingVersionFrom && (
+                <div className="p-3.5 rounded-2xl bg-indigo-50 border border-indigo-200 text-xs text-indigo-900 space-y-1">
+                  <div className="flex items-center gap-1.5 font-extrabold text-indigo-800">
+                    <LinkIcon className="w-4 h-4 shrink-0" />
+                    <span>Nueva presentación vinculada a &ldquo;{creatingVersionFrom.title}&rdquo;</span>
+                  </div>
+                  <p className="text-[11px] text-indigo-700 leading-relaxed">
+                    Copiamos las fotos, mapa y ubicación automáticamente. Cambia el título, el orden de la portada, los extras y el precio: <strong>ambas versiones compartirán 1 solo calendario</strong> (y la misma sincronización Airbnb/Booking) para evitar dobles reservas.
+                  </p>
+                </div>
+              )}
+
+              {saveError && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                  {saveError}
+                </div>
+              )}
               <div className="space-y-4">
                 <label className="block text-xs font-bold text-slate-600">Nombre *</label>
                 <input required value={formName} onChange={e => setFormName(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs" />
@@ -697,6 +846,77 @@ export default function DashboardClient({
                   )}
                 </div>
               </div>
+
+              {/* Vinculación de Calendario Compartido */}
+              {properties.filter((p) => p.id !== editingProperty?.id).length > 0 && (
+                <div className="p-4 rounded-2xl border border-indigo-100 bg-indigo-50/40 space-y-3">
+                  <div className="flex items-center gap-1.5">
+                    <LinkIcon className="w-4 h-4 text-indigo-600 shrink-0" />
+                    <label className="text-xs font-extrabold text-slate-800">
+                      Calendario de Disponibilidad Compartido
+                    </label>
+                  </div>
+                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                    Si este anuncio es otra presentación del mismo inmueble físico (ej. Plan Romántico, Todo Incluido), vincúlalo para compartir 1 solo calendario de reservas y bloqueos manteniendo tarifas independientes.
+                  </p>
+
+                  <div className="flex flex-col sm:flex-row gap-3">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="calendarLinkMode"
+                        checked={calendarLinkMode === 'independent'}
+                        onChange={() => {
+                          setCalendarLinkMode('independent');
+                          setLinkToPropertyId('');
+                        }}
+                      />
+                      <span>Calendario independiente</span>
+                    </label>
+                    <label className="flex items-center gap-2 text-xs font-semibold text-indigo-800 cursor-pointer">
+                      <input
+                        type="radio"
+                        name="calendarLinkMode"
+                        checked={calendarLinkMode === 'link_property'}
+                        onChange={() => {
+                          setCalendarLinkMode('link_property');
+                          if (!linkToPropertyId) {
+                            const firstOther = properties.find((p) => p.id !== editingProperty?.id);
+                            if (firstOther) setLinkToPropertyId(firstOther.id);
+                          }
+                        }}
+                      />
+                      <span>Compartir calendario con otro alojamiento</span>
+                    </label>
+                  </div>
+
+                  {calendarLinkMode === 'link_property' && (
+                    <div>
+                      <label className="block text-[11px] font-bold text-slate-600 mb-1">
+                        Selecciona el alojamiento con el que compartirá calendario:
+                      </label>
+                      <select
+                        required
+                        value={linkToPropertyId}
+                        onChange={(e) => setLinkToPropertyId(e.target.value)}
+                        className="w-full px-3 py-2 bg-white border border-indigo-200 rounded-xl text-xs font-semibold text-slate-800"
+                      >
+                        <option value="">-- Seleccionar alojamiento --</option>
+                        {properties
+                          .filter((p) => p.id !== editingProperty?.id)
+                          .map((p) => (
+                            <option key={p.id} value={p.id}>
+                              {p.title} ({p.city})
+                              {(p.shared_versions_count || 1) > 1
+                                ? ` · Ya comparte calendario (${p.shared_versions_count} versiones)`
+                                : ''}
+                            </option>
+                          ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              )}
 
               <div>
                 <label className="block text-xs font-bold text-slate-600 mb-2">Comodidades</label>

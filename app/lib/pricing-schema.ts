@@ -30,6 +30,101 @@ export async function ensureDynamicPricingSchema(): Promise<void> {
           ADD COLUMN IF NOT EXISTS display_order INT NOT NULL DEFAULT 0
       `;
 
+      // Unidades físicas de inventario (1 calendario maestro compartido entre múltiples presentaciones)
+      await sql`
+        CREATE TABLE IF NOT EXISTS inventory_units (
+          id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+          host_id UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+          name VARCHAR(160) NOT NULL,
+          ical_token VARCHAR(64) NOT NULL UNIQUE,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `;
+
+      await sql`
+        ALTER TABLE properties
+          ADD COLUMN IF NOT EXISTS inventory_unit_id UUID REFERENCES inventory_units(id) ON DELETE SET NULL
+      `;
+
+      await sql`
+        CREATE INDEX IF NOT EXISTS idx_properties_inventory_unit_id
+          ON properties (inventory_unit_id)
+      `;
+
+      await sql`
+        ALTER TABLE bookings
+          ADD COLUMN IF NOT EXISTS inventory_unit_id UUID REFERENCES inventory_units(id) ON DELETE SET NULL
+      `;
+
+      await sql`
+        CREATE INDEX IF NOT EXISTS idx_bookings_inventory_unit_id
+          ON bookings (inventory_unit_id)
+      `;
+
+      // Constraint anti-doble-reserva a nivel de unidad física (compartida entre versiones)
+      await sql`
+        DO $$
+        BEGIN
+          IF NOT EXISTS (
+            SELECT 1 FROM pg_constraint WHERE conname = 'no_overlapping_unit_bookings'
+          ) THEN
+            BEGIN
+              CREATE EXTENSION IF NOT EXISTS btree_gist;
+              ALTER TABLE bookings
+                ADD CONSTRAINT no_overlapping_unit_bookings
+                EXCLUDE USING gist (
+                  inventory_unit_id WITH =,
+                  daterange(start_date, end_date, '[)') WITH &&
+                )
+                WHERE (inventory_unit_id IS NOT NULL AND status <> 'cancelled');
+            EXCEPTION WHEN OTHERS THEN
+              RAISE NOTICE 'No se pudo crear no_overlapping_unit_bookings: %', SQLERRM;
+            END;
+          END IF;
+        END
+        $$;
+      `;
+
+      // Calendarios externos iCal (.ics) de Airbnb, Booking.com, Vrbo, Expedia, Google, etc.
+      await sql`
+        CREATE TABLE IF NOT EXISTS external_calendars (
+          id UUID DEFAULT uuid_generate_v4() PRIMARY KEY,
+          inventory_unit_id UUID NOT NULL REFERENCES inventory_units(id) ON DELETE CASCADE,
+          platform VARCHAR(32) NOT NULL DEFAULT 'other',
+          name VARCHAR(120) NOT NULL,
+          ical_url TEXT NOT NULL,
+          last_synced_at TIMESTAMP,
+          last_sync_status VARCHAR(20) NOT NULL DEFAULT 'pending',
+          last_sync_error TEXT,
+          events_count INT NOT NULL DEFAULT 0,
+          created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `;
+
+      await sql`
+        CREATE INDEX IF NOT EXISTS idx_external_calendars_unit
+          ON external_calendars (inventory_unit_id)
+      `;
+
+      // Eventos importados desde calendarios externos (separados de bloqueos manuales para auto-liberar cancelaciones)
+      await sql`
+        CREATE TABLE IF NOT EXISTS external_calendar_events (
+          id BIGSERIAL PRIMARY KEY,
+          external_calendar_id UUID NOT NULL REFERENCES external_calendars(id) ON DELETE CASCADE,
+          inventory_unit_id UUID NOT NULL REFERENCES inventory_units(id) ON DELETE CASCADE,
+          uid VARCHAR(255) NOT NULL,
+          summary VARCHAR(255),
+          start_date DATE NOT NULL,
+          end_date DATE NOT NULL,
+          synced_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )
+      `;
+
+      await sql`
+        CREATE INDEX IF NOT EXISTS idx_ext_events_unit_dates
+          ON external_calendar_events (inventory_unit_id, start_date, end_date)
+      `;
+
       await sql`
         CREATE TABLE IF NOT EXISTS property_calendar_days (
           id BIGSERIAL PRIMARY KEY,
