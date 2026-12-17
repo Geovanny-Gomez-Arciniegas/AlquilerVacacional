@@ -5,6 +5,12 @@ import Link from 'next/link';
 import Image from 'next/image';
 import { PropertyWithPrimaryImage } from '@/app/lib/definitions';
 import BookingModal from '@/app/ui/inicio/booking-modal';
+import {
+  findAmenityDefinition,
+  getFeaturedAmenitiesForPreview,
+  normalizeAmenityList,
+} from '@/app/lib/amenities';
+import AmenityIcon from '@/app/ui/amenities/amenity-icon';
 import { 
   StarIcon, 
   MapPinIcon, 
@@ -28,7 +34,10 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
     }).format(val);
   };
 
-  const amenities = property.amenities || [];
+  const includedAmenities = normalizeAmenityList(property.amenities).filter(
+    (id) => !findAmenityDefinition(id)?.isNotIncluded
+  );
+  const featuredAmenities = getFeaturedAmenitiesForPreview(includedAmenities, 3);
 
   return (
     <>
@@ -95,19 +104,20 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
             </div>
 
             {/* Comodidades destacadas */}
-            {amenities.length > 0 && (
-              <div className="flex flex-wrap gap-1.5 pt-2">
-                {amenities.slice(0, 3).map((amenity, idx) => (
-                  <span 
-                    key={idx} 
-                    className="bg-slate-100/80 text-slate-600 text-[10px] font-semibold px-2 py-0.5 rounded-md"
+            {featuredAmenities.length > 0 && (
+              <div className="flex flex-wrap items-center gap-1.5 pt-2">
+                {featuredAmenities.map((amenity) => (
+                  <span
+                    key={amenity.id}
+                    className="inline-flex items-center gap-1 bg-slate-100/90 text-slate-700 text-[10px] font-semibold px-2 py-0.5 rounded-md max-w-[155px]"
                   >
-                    {amenity}
+                    <AmenityIcon amenityId={amenity.id} className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                    <span className="truncate">{amenity.label}</span>
                   </span>
                 ))}
-                {amenities.length > 3 && (
-                  <span className="text-[10px] text-slate-400 font-semibold align-self-center">
-                    +{amenities.length - 3} más
+                {includedAmenities.length > 3 && (
+                  <span className="text-[10px] text-slate-400 font-semibold">
+                    +{includedAmenities.length - 3} más
                   </span>
                 )}
               </div>

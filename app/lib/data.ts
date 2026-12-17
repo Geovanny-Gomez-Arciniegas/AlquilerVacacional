@@ -16,6 +16,7 @@ import {
   SiblingPropertySummary,
 } from './definitions';
 import { ensureDynamicPricingSchema } from './pricing-schema';
+import { normalizeAmenityId } from './amenities';
 import { unstable_noStore as noStore } from 'next/cache';
 
 const ITEMS_PER_PAGE = 6;
@@ -201,11 +202,15 @@ export async function fetchFilteredProperties(
 
     let rows = data.rows;
 
-    // Filtrar por comodidades (amenities) si fueron seleccionadas
+    // Filtrar por comodidades (amenities) normalizando IDs y nombres heredados
     if (amenities.length > 0) {
+      const normalizedRequested = amenities
+        .map((a) => normalizeAmenityId(a))
+        .filter(Boolean);
       rows = rows.filter((prop) => {
-        if (!prop.amenities) return false;
-        return amenities.every((a) => prop.amenities.includes(a));
+        if (!prop.amenities || prop.amenities.length === 0) return false;
+        const propAmenitySet = new Set(prop.amenities.map((a) => normalizeAmenityId(a)));
+        return normalizedRequested.every((a) => propAmenitySet.has(a));
       });
     }
 

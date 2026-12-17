@@ -13,11 +13,11 @@ import ContactHostButton from './contact-host-button';
 import { 
   StarIcon, 
   MapPinIcon, 
-  ChevronLeftIcon,
-  CheckCircleIcon
+  ChevronLeftIcon
 } from '@heroicons/react/24/solid';
 
 import PropertyMap from '@/app/ui/map/property-map';
+import PropertyAmenities from '@/app/ui/amenities/property-amenities';
 
 export default async function PropertyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -143,17 +143,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
           </div>
 
           {/* Comodidades */}
-          <div className="space-y-4 pb-6 border-b border-slate-100">
-            <h3 className="text-lg font-bold text-slate-800">Lo que ofrece este lugar</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {property.amenities.map(amenity => (
-                <div key={amenity} className="flex items-center gap-3 text-slate-600">
-                  <CheckCircleIcon className="w-5 h-5 text-emerald-500" />
-                  <span>{amenity}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <PropertyAmenities amenities={property.amenities || []} />
 
           {/* Mapa Interactivo de Ubicación */}
           <PropertyMap

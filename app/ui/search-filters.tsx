@@ -12,21 +12,12 @@ import {
   XMarkIcon,
   FunnelIcon,
 } from '@heroicons/react/24/outline';
-
-const AVAILABLE_AMENITIES = [
-  'WiFi',
-  'Aire Acondicionado',
-  'Piscina',
-  'Vista al Mar',
-  'Vista a la Montaña',
-  'Cocina',
-  'Parqueadero',
-  'Jacuzzi',
-  'Zona de Fogatas',
-  'Senderismo',
-  'Desayuno Incluido',
-  'Pet Friendly',
-];
+import {
+  FILTER_FEATURED_AMENITY_IDS,
+  getAmenityLabel,
+  normalizeAmenityList,
+} from '@/app/lib/amenities';
+import AmenityIcon from '@/app/ui/amenities/amenity-icon';
 
 export default function SearchFilters() {
   const searchParams = useSearchParams();
@@ -44,7 +35,9 @@ export default function SearchFilters() {
   const [bedrooms, setBedrooms] = useState(Number(searchParams.get('bedrooms')) || 0);
   const [bathrooms, setBathrooms] = useState(Number(searchParams.get('bathrooms')) || 0);
   const [selectedAmenities, setSelectedAmenities] = useState<string[]>(
-    searchParams.get('amenities') ? searchParams.get('amenities')!.split(',') : []
+    searchParams.get('amenities')
+      ? normalizeAmenityList(searchParams.get('amenities')!.split(','))
+      : []
   );
 
   // Contar cuántos filtros secundarios están activos
@@ -241,8 +234,9 @@ export default function SearchFilters() {
             </span>
           )}
           {selectedAmenities.map((amenity) => (
-            <span key={amenity} className="bg-teal-50 text-teal-800 border border-teal-200 text-xs font-semibold px-3 py-1 rounded-full">
-              ✨ {amenity}
+            <span key={amenity} className="bg-teal-50 text-teal-800 border border-teal-200 text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5">
+              <AmenityIcon amenityId={amenity} className="w-3.5 h-3.5 text-teal-700 shrink-0" />
+              <span>{getAmenityLabel(amenity)}</span>
             </span>
           ))}
 
@@ -347,21 +341,30 @@ export default function SearchFilters() {
               <div className="space-y-3 pt-2">
                 <label className="block text-xs font-bold text-slate-800 uppercase tracking-wider">Comodidades y Servicios</label>
                 <div className="grid grid-cols-2 gap-2.5">
-                  {AVAILABLE_AMENITIES.map((amenity) => {
-                    const isSelected = selectedAmenities.includes(amenity);
+                  {FILTER_FEATURED_AMENITY_IDS.map((amenityId) => {
+                    const isSelected = selectedAmenities.includes(amenityId);
+                    const label = getAmenityLabel(amenityId);
                     return (
                       <button
-                        key={amenity}
+                        key={amenityId}
                         type="button"
-                        onClick={() => toggleAmenity(amenity)}
-                        className={`p-3 rounded-2xl border text-left text-xs font-semibold flex items-center justify-between transition-all ${
+                        onClick={() => toggleAmenity(amenityId)}
+                        className={`p-3 rounded-2xl border text-left text-xs font-semibold flex items-center justify-between gap-2 transition-all ${
                           isSelected
                             ? 'bg-emerald-50 border-emerald-500 text-emerald-950 font-bold'
                             : 'bg-slate-50 border-slate-100 text-slate-600 hover:bg-slate-100/70'
                         }`}
                       >
-                        <span>{amenity}</span>
-                        {isSelected && <span className="text-emerald-600 text-sm">✓</span>}
+                        <span className="flex items-center gap-2 min-w-0">
+                          <AmenityIcon
+                            amenityId={amenityId}
+                            className={`w-4 h-4 shrink-0 ${
+                              isSelected ? 'text-emerald-700' : 'text-slate-600'
+                            }`}
+                          />
+                          <span className="truncate">{label}</span>
+                        </span>
+                        {isSelected && <span className="text-emerald-600 text-sm shrink-0">✓</span>}
                       </button>
                     );
                   })}

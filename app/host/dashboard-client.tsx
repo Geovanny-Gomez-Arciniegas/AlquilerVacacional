@@ -29,6 +29,8 @@ import {
 } from '@/app/ui/positive-number-combobox';
 import PricingManagerModal from './pricing-manager-modal';
 import LocationPicker from '@/app/ui/map/location-picker';
+import AmenitiesSelector from '@/app/ui/amenities/amenities-selector';
+import { normalizeAmenityList } from '@/app/lib/amenities';
 
 const CATEGORIES = ['Cabaña', 'Casa', 'Apartamento', 'Finca', 'Habitación'] as const;
 
@@ -124,13 +126,7 @@ export default function DashboardClient({
   const [formBathrooms, setFormBathrooms] = useState(1);
   const [formImage, setFormImage] = useState('');
   const [useDefaultImage, setUseDefaultImage] = useState(true);
-  const [formAmenities, setFormAmenities] = useState<string[]>(['WiFi', 'Aire Acondicionado']);
-
-  const AVAILABLE_AMENITIES = [
-    'WiFi', 'Aire Acondicionado', 'Piscina', 'Vista al Mar',
-    'Vista a la Montaña', 'Cocina', 'Parqueadero', 'Jacuzzi',
-    'Zona de Fogatas', 'Senderismo', 'Desayuno Incluido', 'Pet Friendly',
-  ];
+  const [formAmenities, setFormAmenities] = useState<string[]>(['wifi', 'aire_acondicionado']);
 
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -159,7 +155,7 @@ export default function DashboardClient({
     setFormImage('');
     setUploadedImages([]);
     setUseDefaultImage(true);
-    setFormAmenities(['WiFi', 'Aire Acondicionado']);
+    setFormAmenities(['wifi', 'aire_acondicionado']);
     setCalendarLinkMode('independent');
     setLinkToPropertyId('');
     setIsModalOpen(true);
@@ -189,7 +185,7 @@ export default function DashboardClient({
     setFormImage(property.image_url || '');
     setUseDefaultImage(false);
     setUploadedImages([]);
-    setFormAmenities(property.amenities || []);
+    setFormAmenities(normalizeAmenityList(property.amenities));
     setCalendarLinkMode('link_property');
     setLinkToPropertyId(property.id);
     setIsModalOpen(true);
@@ -250,7 +246,7 @@ export default function DashboardClient({
 
     setUseDefaultImage(false);
     setUploadedImages([]);
-    setFormAmenities(property.amenities || []);
+    setFormAmenities(normalizeAmenityList(property.amenities));
 
     const siblingMatch = property.inventory_unit_id
       ? properties.find(
@@ -460,14 +456,6 @@ export default function DashboardClient({
       router.push('/mensajes');
     } finally {
       setOpeningChatBookingId(null);
-    }
-  };
-
-  const handleToggleAmenity = (amenity: string) => {
-    if (formAmenities.includes(amenity)) {
-      setFormAmenities(formAmenities.filter((a) => a !== amenity));
-    } else {
-      setFormAmenities([...formAmenities, amenity]);
     }
   };
 
@@ -771,7 +759,7 @@ export default function DashboardClient({
       {/* Modal Form */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+          <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
             <div className="px-6 py-4 bg-slate-900 text-white flex justify-between items-center">
               <h3 className="text-base font-extrabold">
                 {editingProperty
@@ -1018,16 +1006,11 @@ export default function DashboardClient({
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-2">Comodidades</label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {AVAILABLE_AMENITIES.map(amenity => (
-                    <button key={amenity} type="button" onClick={() => handleToggleAmenity(amenity)} className={`px-2 py-2 border rounded-xl text-xs ${formAmenities.includes(amenity) ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'text-slate-600'}`}>
-                      {amenity}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <AmenitiesSelector
+                selected={formAmenities}
+                onChange={setFormAmenities}
+                accent="emerald"
+              />
 
               <div className="flex justify-end gap-3 pt-4">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 border rounded-xl text-xs">Cancelar</button>

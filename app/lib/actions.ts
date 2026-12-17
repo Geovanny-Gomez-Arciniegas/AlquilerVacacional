@@ -9,6 +9,7 @@ import { calculateStayQuote } from './pricing-engine';
 import { ensureDynamicPricingSchema } from './pricing-schema';
 import { recordBookingSystemMessage } from './messaging';
 import { addDaysToDateString, formatDateSpanish, getNightsBetween } from './utils';
+import { normalizeAmenityList } from './amenities';
 import {
   generateIcalToken,
   syncExternalCalendarById,
@@ -24,6 +25,13 @@ import {
 } from './definitions';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+function toPgTextArray(items: string[]): string {
+  const escaped = normalizeAmenityList(items).map(
+    (item) => `"${item.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`
+  );
+  return `{${escaped.join(',')}}`;
+}
 
 async function ensureInventoryUnitForProperty(propertyId: string): Promise<{
   unitId: string;
@@ -191,7 +199,7 @@ export async function createProperty(formData: FormData, hostId: string) {
 
     const insertedProperty = await sql`
       INSERT INTO properties (host_id, title, description, city, country, address, latitude, longitude, category, price_per_night, cleaning_fee, max_guests, bedrooms, bathrooms, amenities, rating, inventory_unit_id)
-      VALUES (${hostId}, ${title}, ${description}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${cleaningFee}, ${capacity}, ${bedrooms}, ${bathrooms}, ${`{${amenities.join(',')}}`}, 5.0, ${resolvedUnitId})
+      VALUES (${hostId}, ${title}, ${description}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${cleaningFee}, ${capacity}, ${bedrooms}, ${bathrooms}, ${toPgTextArray(amenities)}, 5.0, ${resolvedUnitId})
       RETURNING id
     `;
 
@@ -332,7 +340,7 @@ export async function updateProperty(id: string, formData: FormData) {
         max_guests = ${capacity},
         bedrooms = ${bedrooms},
         bathrooms = ${bathrooms},
-        amenities = ${`{${amenities.join(',')}}`},
+        amenities = ${toPgTextArray(amenities)},
         inventory_unit_id = ${nextUnitId}
       WHERE id = ${id}
     `;
