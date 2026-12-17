@@ -3,14 +3,44 @@ import { inter } from '@/app/ui/fonts';
 import { Metadata } from 'next';
 import LayoutWrapper from '@/app/ui/panel/layout-wrapper';
 import WelcomeBanner from '@/app/ui/welcome-banner';
+import { getSiteUrl } from '@/app/lib/site-url';
+
+const SITE_URL = getSiteUrl();
+const DEFAULT_TITLE = 'EcoBooking Santa Marta - Alquiler Vacacional';
+const DEFAULT_DESCRIPTION =
+  'Reserva los mejores apartamentos, cabañas y casas vacacionales en Santa Marta y destinos turísticos de Colombia.';
+const DEFAULT_OG_IMAGE = '/og-ecobooking.jpg';
 
 export const metadata: Metadata = {
   title: {
     template: '%s | EcoBooking',
-    default: 'EcoBooking Santa Marta - Alquiler Vacacional',
+    default: DEFAULT_TITLE,
   },
-  description: 'Reserva los mejores apartamentos, cabañas y casas vacacionales en Santa Marta.',
-  metadataBase: new URL('https://acme-dashboard.vercel.app'),
+  description: DEFAULT_DESCRIPTION,
+  metadataBase: new URL(SITE_URL),
+  openGraph: {
+    type: 'website',
+    locale: 'es_CO',
+    url: SITE_URL,
+    siteName: 'EcoBooking',
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [
+      {
+        url: DEFAULT_OG_IMAGE,
+        width: 1200,
+        height: 630,
+        alt: 'EcoBooking Santa Marta — Apartamentos, Cabañas y Casas Vacacionales',
+        type: 'image/jpeg',
+      },
+    ],
+  },
+  twitter: {
+    card: 'summary_large_image',
+    title: DEFAULT_TITLE,
+    description: DEFAULT_DESCRIPTION,
+    images: [DEFAULT_OG_IMAGE],
+  },
 };
 
 export default function RootLayout({

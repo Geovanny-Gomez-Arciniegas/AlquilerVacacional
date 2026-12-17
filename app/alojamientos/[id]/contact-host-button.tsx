@@ -80,9 +80,9 @@ export default function ContactHostButton({
       <button
         type="button"
         onClick={handleOpen}
-        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-slate-300 bg-white hover:bg-slate-900 hover:text-white hover:border-slate-900 text-slate-800 text-xs font-extrabold shadow-sm transition-all"
+        className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-emerald-600 hover:bg-emerald-700 active:scale-[0.98] text-white text-sm font-bold whitespace-nowrap shrink-0 shadow-md shadow-emerald-600/20 hover:shadow-lg hover:shadow-emerald-600/30 ring-1 ring-emerald-500/20 transition-all cursor-pointer"
       >
-        <ChatBubbleLeftRightIcon className="w-4 h-4 shrink-0" />
+        <ChatBubbleLeftRightIcon className="w-4 h-4 shrink-0 stroke-[2.2]" />
         <span>Contactar al anfitrión</span>
       </button>
 

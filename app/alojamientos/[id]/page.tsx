@@ -1,8 +1,11 @@
+import { cache } from 'react';
+import type { Metadata } from 'next';
 import {
   fetchPropertyById,
   fetchPropertyReviews,
   fetchPropertyPricingBundle,
 } from '@/app/lib/data';
+import { buildSocialDescription, toAbsoluteUrl } from '@/app/lib/site-url';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/auth';
@@ -19,13 +22,80 @@ import {
 import PropertyMap from '@/app/ui/map/property-map';
 import PropertyAmenities from '@/app/ui/amenities/property-amenities';
 
+const getCachedProperty = cache(async (id: string) => fetchPropertyById(id));
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const property = await getCachedProperty(id);
+
+  if (!property) {
+    return {
+      title: 'Alojamiento no encontrado',
+      description: 'El alojamiento que buscas no está disponible en EcoBooking.',
+    };
+  }
+
+  const pageTitle = `${property.title} · ${property.city}`;
+  const fallbackDescription = `${property.category} en ${property.city}, ${property.country} · Hasta ${property.max_guests} huéspedes, ${property.bedrooms} ${property.bedrooms === 1 ? 'habitación' : 'habitaciones'} y ${property.bathrooms} ${property.bathrooms === 1 ? 'baño' : 'baños'}.`;
+  const socialDescription = buildSocialDescription(
+    property.description,
+    fallbackDescription,
+    165
+  );
+
+  const primaryImage =
+    property.images?.find((img) => img.is_primary) || property.images?.[0];
+  const hasPrimaryImage = Boolean(primaryImage?.url);
+  const ogImageUrl = hasPrimaryImage
+    ? toAbsoluteUrl(String(primaryImage!.url))
+    : toAbsoluteUrl('/og-ecobooking.jpg');
+  const pageUrl = toAbsoluteUrl(`/alojamientos/${property.id}`);
+
+  const ogImageDescriptor = hasPrimaryImage
+    ? {
+        url: ogImageUrl,
+        alt: `${property.title} en ${property.city}`,
+      }
+    : {
+        url: ogImageUrl,
+        width: 1200,
+        height: 630,
+        alt: 'EcoBooking Santa Marta — Alquiler Vacacional',
+        type: 'image/jpeg',
+      };
+
+  return {
+    title: pageTitle,
+    description: socialDescription,
+    openGraph: {
+      type: 'website',
+      locale: 'es_CO',
+      siteName: 'EcoBooking',
+      url: pageUrl,
+      title: pageTitle,
+      description: socialDescription,
+      images: [ogImageDescriptor],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: pageTitle,
+      description: socialDescription,
+      images: [ogImageUrl],
+    },
+  };
+}
+
 export default async function PropertyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await auth();
   const isLoggedIn = !!session?.user;
 
   const [property, reviews, pricingBundle] = await Promise.all([
-    fetchPropertyById(id),
+    getCachedProperty(id),
     fetchPropertyReviews(id),
     fetchPropertyPricingBundle(id),
   ]);
@@ -108,11 +178,11 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
           
           {/* Info del anfitrión y capacidad */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
-            <div>
-              <h2 className="text-xl font-bold text-slate-800">
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold text-slate-800 leading-snug">
                 Alojamiento entero anfitrión: {property.host_name}
               </h2>
-              <div className="flex items-center gap-3 mt-2 text-slate-500 text-sm">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-slate-500 text-sm">
                 <span>{property.max_guests} huéspedes</span>
                 <span>•</span>
                 <span>{property.bedrooms} {property.bedrooms === 1 ? 'habitación' : 'habitaciones'}</span>
@@ -120,7 +190,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
                 <span>{property.bathrooms} {property.bathrooms === 1 ? 'baño' : 'baños'}</span>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 shrink-0">
               <ContactHostButton
                 propertyId={property.id}
                 propertyTitle={property.title}
@@ -128,7 +198,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
                 isLoggedIn={isLoggedIn}
                 isOwnProperty={Boolean((session?.user as any)?.id && String((session?.user as any).id) === String(property.host_id))}
               />
-              <div className="w-14 h-14 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600 font-black text-xl shadow-inner shrink-0">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 bg-emerald-100 ring-2 ring-emerald-200/70 rounded-full flex items-center justify-center text-emerald-700 font-black text-xl shadow-inner shrink-0">
                 {property.host_name ? property.host_name.charAt(0).toUpperCase() : 'H'}
               </div>
             </div>
