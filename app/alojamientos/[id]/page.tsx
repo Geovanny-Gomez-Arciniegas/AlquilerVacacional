@@ -178,11 +178,11 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
           
           {/* Info del anfitrión y capacidad */}
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
-            <div>
-              <h2 className="text-xl font-bold text-slate-800">
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold text-slate-800 leading-snug">
                 Alojamiento entero anfitrión: {property.host_name}
               </h2>
-              <div className="flex items-center gap-3 mt-2 text-slate-500 text-sm">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-slate-500 text-sm">
                 <span>{property.max_guests} huéspedes</span>
                 <span>•</span>
                 <span>{property.bedrooms} {property.bedrooms === 1 ? 'habitación' : 'habitaciones'}</span>
@@ -190,7 +190,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
                 <span>{property.bathrooms} {property.bathrooms === 1 ? 'baño' : 'baños'}</span>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 shrink-0">
               <ContactHostButton
                 propertyId={property.id}
                 propertyTitle={property.title}
@@ -198,7 +198,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
                 isLoggedIn={isLoggedIn}
                 isOwnProperty={Boolean((session?.user as any)?.id && String((session?.user as any).id) === String(property.host_id))}
               />
-              <div className="w-14 h-14 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600 font-black text-xl shadow-inner shrink-0">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 bg-emerald-100 ring-2 ring-emerald-200/70 rounded-full flex items-center justify-center text-emerald-700 font-black text-xl shadow-inner shrink-0">
                 {property.host_name ? property.host_name.charAt(0).toUpperCase() : 'H'}
               </div>
             </div>
