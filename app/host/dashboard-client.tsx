@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   PlusIcon,
   PencilSquareIcon,
@@ -13,6 +15,7 @@ import {
   SparklesIcon,
   DocumentDuplicateIcon,
   LinkIcon,
+  ChatBubbleLeftRightIcon,
 } from '@heroicons/react/24/outline';
 import { createProperty, updateProperty, deleteProperty, simulateBooking } from '@/app/lib/actions';
 import { compressAndConvertToWebP } from '@/app/lib/image-optimizer';
@@ -26,6 +29,8 @@ import {
 } from '@/app/ui/positive-number-combobox';
 import PricingManagerModal from './pricing-manager-modal';
 import LocationPicker from '@/app/ui/map/location-picker';
+import AmenitiesSelector from '@/app/ui/amenities/amenities-selector';
+import { normalizeAmenityList } from '@/app/lib/amenities';
 
 const CATEGORIES = ['Cabaña', 'Casa', 'Apartamento', 'Finca', 'Habitación'] as const;
 
@@ -48,6 +53,7 @@ export type HostProperty = {
   longitude?: number | null;
   category: string;
   price_per_night: number;
+  cleaning_fee?: number;
   max_guests: number;
   bedrooms: number;
   bathrooms: number;
@@ -62,17 +68,24 @@ export type HostProperty = {
 
 
 export type HostStats = {
+  totalGrossEarnings: number;
+  totalPlatformFees: number;
   totalEarnings: number;
   occupancyRate: number;
   averageRating: number;
   totalBookings: number;
   bookingsList: Array<{
     id: string;
+    property_id: string;
+    guest_id: string;
     property_title: string;
     guest_name: string;
     start_date: string;
     end_date: string;
     total_price: number;
+    cleaning_fee: number;
+    platform_fee: number;
+    host_payout: number;
     status: string;
   }>;
 };
@@ -86,7 +99,9 @@ export default function DashboardClient({
   stats: HostStats;
   hostId: string;
 }) {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState<'properties' | 'bookings'>('properties');
+  const [openingChatBookingId, setOpeningChatBookingId] = useState<string | null>(null);
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('todos');
   const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
@@ -105,18 +120,13 @@ export default function DashboardClient({
   const [formLatitude, setFormLatitude] = useState<number | null>(null);
   const [formLongitude, setFormLongitude] = useState<number | null>(null);
   const [formPrice, setFormPrice] = useState(250000);
+  const [formCleaningFee, setFormCleaningFee] = useState(0);
   const [formCapacity, setFormCapacity] = useState(4);
   const [formBedrooms, setFormBedrooms] = useState(2);
   const [formBathrooms, setFormBathrooms] = useState(1);
   const [formImage, setFormImage] = useState('');
   const [useDefaultImage, setUseDefaultImage] = useState(true);
-  const [formAmenities, setFormAmenities] = useState<string[]>(['WiFi', 'Aire Acondicionado']);
-
-  const AVAILABLE_AMENITIES = [
-    'WiFi', 'Aire Acondicionado', 'Piscina', 'Vista al Mar',
-    'Vista a la Montaña', 'Cocina', 'Parqueadero', 'Jacuzzi',
-    'Zona de Fogatas', 'Senderismo', 'Desayuno Incluido', 'Pet Friendly',
-  ];
+  const [formAmenities, setFormAmenities] = useState<string[]>(['wifi', 'aire_acondicionado']);
 
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -138,13 +148,14 @@ export default function DashboardClient({
     setFormLatitude(null);
     setFormLongitude(null);
     setFormPrice(250000);
+    setFormCleaningFee(0);
     setFormCapacity(4);
     setFormBedrooms(2);
     setFormBathrooms(1);
     setFormImage('');
     setUploadedImages([]);
     setUseDefaultImage(true);
-    setFormAmenities(['WiFi', 'Aire Acondicionado']);
+    setFormAmenities(['wifi', 'aire_acondicionado']);
     setCalendarLinkMode('independent');
     setLinkToPropertyId('');
     setIsModalOpen(true);
@@ -167,13 +178,14 @@ export default function DashboardClient({
       property.longitude !== null && property.longitude !== undefined ? Number(property.longitude) : null
     );
     setFormPrice(property.price_per_night);
+    setFormCleaningFee(Math.max(0, Number(property.cleaning_fee) || 0));
     setFormCapacity(property.max_guests);
     setFormBedrooms(property.bedrooms);
     setFormBathrooms(property.bathrooms);
     setFormImage(property.image_url || '');
     setUseDefaultImage(false);
     setUploadedImages([]);
-    setFormAmenities(property.amenities || []);
+    setFormAmenities(normalizeAmenityList(property.amenities));
     setCalendarLinkMode('link_property');
     setLinkToPropertyId(property.id);
     setIsModalOpen(true);
@@ -226,6 +238,7 @@ export default function DashboardClient({
       property.longitude !== null && property.longitude !== undefined ? Number(property.longitude) : null
     );
     setFormPrice(property.price_per_night);
+    setFormCleaningFee(Math.max(0, Number(property.cleaning_fee) || 0));
     setFormCapacity(property.max_guests);
     setFormBedrooms(property.bedrooms);
     setFormBathrooms(property.bathrooms);
@@ -233,7 +246,7 @@ export default function DashboardClient({
 
     setUseDefaultImage(false);
     setUploadedImages([]);
-    setFormAmenities(property.amenities || []);
+    setFormAmenities(normalizeAmenityList(property.amenities));
 
     const siblingMatch = property.inventory_unit_id
       ? properties.find(
@@ -373,6 +386,7 @@ export default function DashboardClient({
     if (formLatitude !== null) formData.append('latitude', formLatitude.toString());
     if (formLongitude !== null) formData.append('longitude', formLongitude.toString());
     formData.append('price', Math.max(1, formPrice).toString());
+    formData.append('cleaningFee', Math.max(0, formCleaningFee).toString());
     formData.append('capacity', Math.max(1, formCapacity).toString());
     formData.append('bedrooms', Math.max(1, formBedrooms).toString());
     formData.append('bathrooms', Math.max(1, formBathrooms).toString());
@@ -419,11 +433,29 @@ export default function DashboardClient({
     });
   };
 
-  const handleToggleAmenity = (amenity: string) => {
-    if (formAmenities.includes(amenity)) {
-      setFormAmenities(formAmenities.filter((a) => a !== amenity));
-    } else {
-      setFormAmenities([...formAmenities, amenity]);
+  const handleMessageGuest = async (booking: HostStats['bookingsList'][number]) => {
+    if (!booking.property_id || !booking.guest_id || openingChatBookingId) return;
+    setOpeningChatBookingId(booking.id);
+    try {
+      const res = await fetch('/api/messages/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          propertyId: booking.property_id,
+          guestId: booking.guest_id,
+          bookingId: booking.id,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.conversationId) {
+        router.push(`/mensajes?c=${data.conversationId}`);
+      } else {
+        router.push('/mensajes');
+      }
+    } catch {
+      router.push('/mensajes');
+    } finally {
+      setOpeningChatBookingId(null);
     }
   };
 
@@ -465,6 +497,13 @@ export default function DashboardClient({
             </p>
           </div>
           <div className="flex flex-wrap gap-3">
+            <Link
+              href="/mensajes"
+              className="px-4 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white font-extrabold text-xs tracking-wide uppercase rounded-xl shadow-sm transition-all flex items-center gap-2"
+            >
+              <ChatBubbleLeftRightIcon className="w-4 h-4 text-emerald-400 shrink-0" />
+              Mensajes
+            </Link>
             <button
               onClick={handleOpenCreate}
               className="px-5 py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs tracking-wide uppercase rounded-xl shadow-md transition-all flex items-center gap-2 cursor-pointer"
@@ -483,10 +522,13 @@ export default function DashboardClient({
             <BanknotesIcon className="w-6 h-6 shrink-0" />
           </div>
           <div className="min-w-0">
-            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">Ingresos Confirmados</p>
+            <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">Ingresos Netos (90%)</p>
             <h3 className="text-lg sm:text-xl font-extrabold text-slate-800 mt-0.5 truncate">
               {formatPrice(stats.totalEarnings)}
             </h3>
+            <p className="text-[10px] text-slate-400 truncate mt-0.5">
+              Comisión EcoBooking (10%): {formatPrice(stats.totalPlatformFees)}
+            </p>
           </div>
         </div>
 
@@ -664,15 +706,18 @@ export default function DashboardClient({
               🚀 Simular Reserva
             </button>
           </div>
-          <div className="bg-white border border-slate-100 rounded-3xl overflow-hidden">
+          <div className="bg-white border border-slate-100 rounded-3xl overflow-x-auto">
             <table className="w-full text-left">
               <thead>
                 <tr className="bg-slate-50 text-[10px] text-slate-400 font-bold uppercase border-b border-slate-100">
                   <th className="p-4">Huésped</th>
                   <th className="p-4">Propiedad</th>
                   <th className="p-4">Fechas</th>
-                  <th className="p-4">Total</th>
+                  <th className="p-4">Total Huésped</th>
+                  <th className="p-4">Comisión (10%)</th>
+                  <th className="p-4">Neto Anfitrión</th>
                   <th className="p-4">Estado</th>
+                  <th className="p-4 text-right">Comunicación</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-50 text-xs">
@@ -680,8 +725,10 @@ export default function DashboardClient({
                   <tr key={b.id}>
                     <td className="p-4 font-bold">{b.guest_name}</td>
                     <td className="p-4">{b.property_title}</td>
-                    <td className="p-4">{formatDate(b.start_date)} - {formatDate(b.end_date)}</td>
-                    <td className="p-4 font-bold">{formatPrice(b.total_price)}</td>
+                    <td className="p-4 whitespace-nowrap">{formatDate(b.start_date)} - {formatDate(b.end_date)}</td>
+                    <td className="p-4 font-semibold text-slate-700 whitespace-nowrap">{formatPrice(b.total_price)}</td>
+                    <td className="p-4 font-semibold text-rose-600 whitespace-nowrap">-{formatPrice(b.platform_fee)}</td>
+                    <td className="p-4 font-extrabold text-emerald-700 whitespace-nowrap">{formatPrice(b.host_payout)}</td>
                     <td className="p-4">
                       <span className={`px-2.5 py-1 rounded-full text-[9px] font-bold uppercase border ${b.status === 'confirmed' ? 'bg-emerald-50 border-emerald-100 text-emerald-700' :
                         b.status === 'pending' ? 'bg-sky-50 border-sky-100 text-sky-700' :
@@ -689,6 +736,17 @@ export default function DashboardClient({
                         }`}>
                         {b.status}
                       </span>
+                    </td>
+                    <td className="p-4 text-right">
+                      <button
+                        type="button"
+                        onClick={() => handleMessageGuest(b)}
+                        disabled={openingChatBookingId === b.id || !b.property_id || !b.guest_id}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-emerald-600 disabled:opacity-45 text-white text-[11px] font-bold transition-colors"
+                      >
+                        <ChatBubbleLeftRightIcon className="w-3.5 h-3.5" />
+                        <span>{openingChatBookingId === b.id ? 'Abriendo...' : 'Chat'}</span>
+                      </button>
                     </td>
                   </tr>
                 ))}
@@ -701,7 +759,7 @@ export default function DashboardClient({
       {/* Modal Form */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+          <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
             <div className="px-6 py-4 bg-slate-900 text-white flex justify-between items-center">
               <h3 className="text-base font-extrabold">
                 {editingProperty
@@ -765,9 +823,39 @@ export default function DashboardClient({
               </div>
 
               <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Precio / Noche *</label>
-                  <PricePerNightInput value={formPrice} onChange={setFormPrice} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Precio / Noche *</label>
+                    <PricePerNightInput value={formPrice} onChange={setFormPrice} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Tarifa de aseo (pago único por estadía)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={formCleaningFee === 0 ? '' : String(formCleaningFee)}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, '');
+                        setFormCleaningFee(digits ? Number(digits) : 0);
+                      }}
+                      placeholder="0 (Aseo incluido en la tarifa)"
+                      className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800"
+                    />
+                    <p className="text-[10px] text-slate-400 mt-1">
+                      Déjalo en 0 para mostrar &ldquo;Servicio de aseo: Incluido&rdquo;.
+                    </p>
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-emerald-50/70 border border-emerald-100 text-[11px] text-emerald-900 flex flex-wrap items-center justify-between gap-2">
+                  <span>
+                    <strong>Cobro limpio al huésped:</strong> sin cargos de servicio extra. La <strong>Comisión EcoBooking (10%)</strong> se descuenta al anfitrión sobre hospedaje + aseo.
+                  </span>
+                  <span className="font-extrabold text-emerald-800 shrink-0">
+                    Neto 1 noche: {formatPrice(Math.round((formPrice + formCleaningFee) * 0.9))}
+                  </span>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
@@ -918,16 +1006,11 @@ export default function DashboardClient({
                 </div>
               )}
 
-              <div>
-                <label className="block text-xs font-bold text-slate-600 mb-2">Comodidades</label>
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                  {AVAILABLE_AMENITIES.map(amenity => (
-                    <button key={amenity} type="button" onClick={() => handleToggleAmenity(amenity)} className={`px-2 py-2 border rounded-xl text-xs ${formAmenities.includes(amenity) ? 'bg-emerald-50 text-emerald-700 border-emerald-300' : 'text-slate-600'}`}>
-                      {amenity}
-                    </button>
-                  ))}
-                </div>
-              </div>
+              <AmenitiesSelector
+                selected={formAmenities}
+                onChange={setFormAmenities}
+                accent="emerald"
+              />
 
               <div className="flex justify-end gap-3 pt-4">
                 <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 border rounded-xl text-xs">Cancelar</button>

@@ -16,6 +16,7 @@ import {
   SiblingPropertySummary,
 } from './definitions';
 import { ensureDynamicPricingSchema } from './pricing-schema';
+import { normalizeAmenityId } from './amenities';
 import { unstable_noStore as noStore } from 'next/cache';
 
 const ITEMS_PER_PAGE = 6;
@@ -63,7 +64,7 @@ export async function fetchFilteredProperties(
   categoryParam?: string
 ) {
   noStore();
-  
+
   let query = '';
   let category = categoryParam || '';
   let minPrice = 0;
@@ -108,6 +109,7 @@ export async function fetchFilteredProperties(
             p.longitude,
             p.category,
             p.price_per_night, 
+            COALESCE(p.cleaning_fee, 0) AS cleaning_fee,
             p.max_guests,
             p.bedrooms,
             p.bathrooms,
@@ -174,6 +176,7 @@ export async function fetchFilteredProperties(
           p.longitude,
           p.category,
           p.price_per_night, 
+          COALESCE(p.cleaning_fee, 0) AS cleaning_fee,
           p.max_guests,
           p.bedrooms,
           p.bathrooms,
@@ -199,11 +202,15 @@ export async function fetchFilteredProperties(
 
     let rows = data.rows;
 
-    // Filtrar por comodidades (amenities) si fueron seleccionadas
+    // Filtrar por comodidades (amenities) normalizando IDs y nombres heredados
     if (amenities.length > 0) {
+      const normalizedRequested = amenities
+        .map((a) => normalizeAmenityId(a))
+        .filter(Boolean);
       rows = rows.filter((prop) => {
-        if (!prop.amenities) return false;
-        return amenities.every((a) => prop.amenities.includes(a));
+        if (!prop.amenities || prop.amenities.length === 0) return false;
+        const propAmenitySet = new Set(prop.amenities.map((a) => normalizeAmenityId(a)));
+        return normalizedRequested.every((a) => propAmenitySet.has(a));
       });
     }
 
@@ -351,7 +358,7 @@ export async function fetchPropertyById(id: string) {
     `;
 
     const property = propertyData.rows[0];
-    
+
     return {
       ...property,
       images: imagesData.rows
@@ -382,6 +389,7 @@ export async function fetchHostProperties(hostId: string) {
         p.category,
         p.price_per_night,
         p.weekend_price,
+        COALESCE(p.cleaning_fee, 0) AS cleaning_fee,
         p.min_price_floor,
         p.max_price_ceiling,
         p.min_nights_default,
@@ -425,6 +433,7 @@ export async function fetchAllPropertiesForAdmin() {
         p.longitude,
         p.category,
         p.price_per_night, 
+        COALESCE(p.cleaning_fee, 0) AS cleaning_fee,
         p.max_guests,
         p.bedrooms,
         p.bathrooms,
@@ -449,14 +458,20 @@ export async function fetchAllPropertiesForAdmin() {
 export async function fetchHostStats(hostId: string) {
   noStore();
   try {
-    // 1. Ganancias totales (reservas confirmadas o pendientes, omitimos cancelled)
+    await ensureDynamicPricingSchema();
+    // 1. Ganancias brutas, comisión EcoBooking (10%) e ingresos netos del anfitrión (90%)
     const earningsData = await sql`
-      SELECT SUM(b.total_price) as total
+      SELECT
+        COALESCE(SUM(b.total_price), 0) AS total_gross,
+        COALESCE(SUM(COALESCE(NULLIF(b.platform_fee, 0), ROUND(b.total_price * 0.10))), 0) AS total_platform_fee,
+        COALESCE(SUM(COALESCE(b.host_payout, b.total_price - COALESCE(NULLIF(b.platform_fee, 0), ROUND(b.total_price * 0.10)))), 0) AS total_net
       FROM bookings b
       JOIN properties p ON b.property_id = p.id
       WHERE p.host_id = ${hostId} AND b.status != 'cancelled'
     `;
-    const totalEarnings = Number(earningsData.rows[0].total) || 0;
+    const totalGrossEarnings = Number(earningsData.rows[0].total_gross) || 0;
+    const totalPlatformFees = Number(earningsData.rows[0].total_platform_fee) || 0;
+    const totalEarnings = Number(earningsData.rows[0].total_net) || 0;
 
     // 2. Promedio de calificación y número de propiedades
     const ratingData = await sql`
@@ -476,15 +491,20 @@ export async function fetchHostStats(hostId: string) {
     `;
     const totalBookings = Number(bookingsCountData.rows[0].count) || 0;
 
-    // 4. Lista de reservas
+    // 4. Lista de reservas con desglose de comisión (10%) y pago neto al anfitrión
     const bookingsData = await sql`
       SELECT 
         b.id,
+        b.property_id,
+        b.guest_id,
         p.title AS property_title,
         u.name AS guest_name,
         b.start_date,
         b.end_date,
         b.total_price,
+        COALESCE(b.cleaning_fee, 0) AS cleaning_fee,
+        COALESCE(NULLIF(b.platform_fee, 0), ROUND(b.total_price * 0.10)) AS platform_fee,
+        COALESCE(b.host_payout, b.total_price - COALESCE(NULLIF(b.platform_fee, 0), ROUND(b.total_price * 0.10))) AS host_payout,
         b.status
       FROM bookings b
       JOIN properties p ON b.property_id = p.id
@@ -494,8 +514,10 @@ export async function fetchHostStats(hostId: string) {
     `;
 
     return {
+      totalGrossEarnings,
+      totalPlatformFees,
       totalEarnings,
-      occupancyRate: totalProps > 0 ? 65 : 0, // Mock for now or calculate based on dates
+      occupancyRate: totalProps > 0 ? 65 : 0,
       averageRating,
       totalBookings,
       bookingsList: bookingsData.rows,
@@ -647,6 +669,7 @@ export interface PropertyPricingBundle {
   hostId?: string;
   basePrice: number;
   weekendPrice: number | null;
+  cleaningFee: number;
   minPriceFloor: number | null;
   maxPriceCeiling: number | null;
   minNightsDefault: number;
@@ -679,6 +702,7 @@ export async function fetchPropertyPricingBundle(
         p.host_id,
         p.price_per_night,
         p.weekend_price,
+        COALESCE(p.cleaning_fee, 0) AS cleaning_fee,
         p.min_price_floor,
         p.max_price_ceiling,
         p.min_nights_default,
@@ -761,7 +785,7 @@ export async function fetchPropertyPricingBundle(
     // Lote 2: datos de unidad compartida e iCal externo (solo si el alojamiento tiene unidad física vinculada)
     const [sharedBlocksRes, externalEventsRes, externalCalsRes, siblingsRes] = unitId
       ? await Promise.all([
-          withDbRetry(() => sql`
+        withDbRetry(() => sql`
             SELECT c.calendar_date, c.status, c.note
             FROM property_calendar_days c
             INNER JOIN properties cp ON cp.id = c.property_id
@@ -771,7 +795,7 @@ export async function fetchPropertyPricingBundle(
               AND c.calendar_date >= CURRENT_DATE - INTERVAL '1 day'
             ORDER BY c.calendar_date ASC
           `),
-          withDbRetry(() => sql`
+        withDbRetry(() => sql`
             SELECT
               e.start_date,
               e.end_date,
@@ -784,7 +808,7 @@ export async function fetchPropertyPricingBundle(
               AND e.end_date >= CURRENT_DATE
             ORDER BY e.start_date ASC
           `),
-          withDbRetry(() => sql`
+        withDbRetry(() => sql`
             SELECT
               id,
               inventory_unit_id,
@@ -799,19 +823,19 @@ export async function fetchPropertyPricingBundle(
             WHERE inventory_unit_id = ${unitId}
             ORDER BY created_at ASC
           `),
-          withDbRetry(() => sql`
+        withDbRetry(() => sql`
             SELECT id, title, price_per_night, category
             FROM properties
             WHERE inventory_unit_id = ${unitId}
             ORDER BY created_at ASC
           `),
-        ])
+      ])
       : [
-          { rows: [] as any[] },
-          { rows: [] as any[] },
-          { rows: [] as any[] },
-          { rows: [] as any[] },
-        ];
+        { rows: [] as any[] },
+        { rows: [] as any[] },
+        { rows: [] as any[] },
+        { rows: [] as any[] },
+      ];
 
     const overrideMap = new Map<string, CalendarDayOverride>();
     for (const row of ownOverridesRes.rows) {
@@ -910,6 +934,7 @@ export async function fetchPropertyPricingBundle(
       hostId: prop.host_id ? String(prop.host_id) : undefined,
       basePrice: Number(prop.price_per_night) || 0,
       weekendPrice: prop.weekend_price !== null && prop.weekend_price !== undefined ? Number(prop.weekend_price) : null,
+      cleaningFee: Math.max(0, Number(prop.cleaning_fee) || 0),
       minPriceFloor: prop.min_price_floor !== null && prop.min_price_floor !== undefined ? Number(prop.min_price_floor) : null,
       maxPriceCeiling: prop.max_price_ceiling !== null && prop.max_price_ceiling !== undefined ? Number(prop.max_price_ceiling) : null,
       minNightsDefault: Number(prop.min_nights_default) || 1,

@@ -28,13 +28,21 @@ export default async function HostDashboardPage() {
 
   const safeStats = {
     ...stats,
+    totalGrossEarnings: Number(stats.totalGrossEarnings) || 0,
+    totalPlatformFees: Number(stats.totalPlatformFees) || 0,
+    totalEarnings: Number(stats.totalEarnings) || 0,
     bookingsList: stats.bookingsList.map((b: any) => ({
       id: String(b.id),
+      property_id: String(b.property_id || ''),
+      guest_id: String(b.guest_id || ''),
       property_title: String(b.property_title),
       guest_name: String(b.guest_name),
       start_date: new Date(b.start_date).toISOString(),
       end_date: new Date(b.end_date).toISOString(),
-      total_price: Number(b.total_price),
+      total_price: Number(b.total_price) || 0,
+      cleaning_fee: Number(b.cleaning_fee) || 0,
+      platform_fee: Number(b.platform_fee) || 0,
+      host_payout: Number(b.host_payout) || 0,
       status: String(b.status),
     })),
   };

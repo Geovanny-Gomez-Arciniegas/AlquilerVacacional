@@ -1,0 +1,187 @@
+'use client';
+
+import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import {
+  ChatBubbleLeftRightIcon,
+  XMarkIcon,
+  PaperAirplaneIcon,
+  ShieldCheckIcon,
+} from '@heroicons/react/24/outline';
+import { GUEST_STARTER_PROMPTS } from '@/app/lib/messaging-templates';
+
+interface ContactHostButtonProps {
+  propertyId: string;
+  propertyTitle: string;
+  hostName: string;
+  isLoggedIn: boolean;
+  isOwnProperty?: boolean;
+}
+
+export default function ContactHostButton({
+  propertyId,
+  propertyTitle,
+  hostName,
+  isLoggedIn,
+  isOwnProperty = false,
+}: ContactHostButtonProps) {
+  const router = useRouter();
+  const [isOpen, setIsOpen] = useState(false);
+  const [message, setMessage] = useState('');
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState('');
+
+  if (isOwnProperty) return null;
+
+  const handleOpen = () => {
+    if (!isLoggedIn) {
+      router.push(`/login?callbackUrl=${encodeURIComponent(`/alojamientos/${propertyId}`)}`);
+      return;
+    }
+    setError('');
+    setIsOpen(true);
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const clean = message.trim();
+    if (!clean || sending) return;
+
+    setSending(true);
+    setError('');
+
+    try {
+      const res = await fetch('/api/messages/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          propertyId,
+          initialMessage: clean,
+        }),
+      });
+
+      const data = await res.json().catch(() => null);
+      if (!res.ok || !data?.conversationId) {
+        throw new Error(data?.error || 'No se pudo enviar tu mensaje.');
+      }
+
+      setIsOpen(false);
+      setMessage('');
+      router.push(`/mensajes?c=${data.conversationId}`);
+    } catch (err: any) {
+      setError(err?.message || 'Error al enviar el mensaje. Inténtalo de nuevo.');
+    } finally {
+      setSending(false);
+    }
+  };
+
+  return (
+    <>
+      <button
+        type="button"
+        onClick={handleOpen}
+        className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl border border-slate-300 bg-white hover:bg-slate-900 hover:text-white hover:border-slate-900 text-slate-800 text-xs font-extrabold shadow-sm transition-all"
+      >
+        <ChatBubbleLeftRightIcon className="w-4 h-4 shrink-0" />
+        <span>Contactar al anfitrión</span>
+      </button>
+
+      {isOpen && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Enviar mensaje a ${hostName}`}
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+        >
+          <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl border border-slate-100">
+            <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
+              <div className="min-w-0">
+                <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">
+                  Mensaje Directo
+                </span>
+                <h3 className="text-base font-extrabold truncate">
+                  Escribir a {hostName}
+                </h3>
+                <p className="text-[11px] text-slate-300 truncate">{propertyTitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsOpen(false)}
+                aria-label="Cerrar"
+                className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800"
+              >
+                <XMarkIcon className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSubmit} className="p-6 space-y-4">
+              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-start gap-2.5 text-[11px] text-amber-900 leading-relaxed">
+                <ShieldCheckIcon className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+                <span>
+                  Para proteger a huéspedes y anfitriones, realiza tus consultas y reservas dentro de EcoBooking. Teléfonos, correos y enlaces externos se habilitan al confirmar la reserva.
+                </span>
+              </div>
+
+              <div className="space-y-2">
+                <span className="text-[11px] font-bold text-slate-500">
+                  Preguntas sugeridas (clic para usar):
+                </span>
+                <div className="flex flex-wrap gap-1.5">
+                  {GUEST_STARTER_PROMPTS.map((q, idx) => (
+                    <button
+                      key={idx}
+                      type="button"
+                      onClick={() => setMessage(q)}
+                      className="text-left px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-[11px] font-medium text-slate-700 transition-colors"
+                    >
+                      {q}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Tu mensaje para {hostName} *
+                </label>
+                <textarea
+                  required
+                  rows={4}
+                  maxLength={2000}
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  placeholder="Cuéntale tus fechas aproximadas, número de personas o cualquier pregunta sobre el alojamiento..."
+                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-2xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-emerald-400"
+                />
+              </div>
+
+              {error && (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                  {error}
+                </div>
+              )}
+
+              <div className="flex items-center justify-end gap-2.5 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setIsOpen(false)}
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                >
+                  Cancelar
+                </button>
+                <button
+                  type="submit"
+                  disabled={sending || !message.trim()}
+                  className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                >
+                  <PaperAirplaneIcon className="w-4 h-4" />
+                  <span>{sending ? 'Enviando...' : 'Enviar mensaje'}</span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

@@ -58,10 +58,10 @@ export default function BookingWidget({
     () => ({
       basePrice: pricingBundle?.basePrice ?? pricePerNight,
       weekendPrice: pricingBundle?.weekendPrice ?? null,
+      cleaningFee: pricingBundle?.cleaningFee ?? 0,
       minPriceFloor: pricingBundle?.minPriceFloor ?? null,
       maxPriceCeiling: pricingBundle?.maxPriceCeiling ?? null,
       minNightsDefault: pricingBundle?.minNightsDefault ?? 1,
-      ecoFeeRate: 0.05,
       overrides: pricingBundle?.overrides ?? [],
       rules: pricingBundle?.rules ?? [],
       bookedRanges: pricingBundle?.bookedRanges ?? [],
@@ -373,13 +373,20 @@ export default function BookingWidget({
                 </div>
               )}
 
-              <div className="flex justify-between">
-                <span>Aporte turismo sostenible (5%)</span>
-                <span className="font-semibold text-slate-800">{formatPrice(quote.ecoFee)}</span>
-              </div>
+              {quote.cleaningFee > 0 ? (
+                <div className="flex justify-between">
+                  <span>Tarifa de aseo (pago único)</span>
+                  <span className="font-semibold text-slate-800">{formatPrice(quote.cleaningFee)}</span>
+                </div>
+              ) : (
+                <div className="flex justify-between text-emerald-700">
+                  <span>Servicio de aseo</span>
+                  <span className="font-bold">Incluido</span>
+                </div>
+              )}
 
               <div className="flex justify-between text-sm font-black text-slate-900 pt-2.5 border-t border-slate-200">
-                <span>Total final transparente</span>
+                <span>Total a pagar</span>
                 <span className="text-emerald-600">{formatPrice(quote.totalPrice)}</span>
               </div>
             </div>

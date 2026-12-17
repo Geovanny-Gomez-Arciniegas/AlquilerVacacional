@@ -1,12 +1,14 @@
 'use client';
 
+import { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { 
   SparklesIcon, 
   UserCircleIcon,
   GlobeAmericasIcon,
-  ArrowRightOnRectangleIcon
+  ArrowRightOnRectangleIcon,
+  ChatBubbleLeftRightIcon
 } from '@heroicons/react/24/outline';
 import clsx from 'clsx';
 import { logoutUser } from '@/app/lib/actions';
@@ -26,6 +28,46 @@ export default function Header({ user }: HeaderProps) {
 
   const isLoggedIn = !!user;
   const isHost = user?.role === 'host' || user?.role === 'admin';
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  const loadUnreadCount = useCallback(async () => {
+    if (!isLoggedIn) {
+      setUnreadCount(0);
+      return;
+    }
+    try {
+      const res = await fetch('/api/messages/unread', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        setUnreadCount(Number(data.unreadCount) || 0);
+      }
+    } catch {
+      // Silencioso para no interrumpir navegación
+    }
+  }, [isLoggedIn]);
+
+  useEffect(() => {
+    if (!isLoggedIn) {
+      setUnreadCount(0);
+      return;
+    }
+
+    loadUnreadCount();
+
+    const interval = setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        loadUnreadCount();
+      }
+    }, 15000);
+
+    const handleUpdated = () => loadUnreadCount();
+    window.addEventListener('ecobooking:messages-updated', handleUpdated);
+
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('ecobooking:messages-updated', handleUpdated);
+    };
+  }, [isLoggedIn, pathname, loadUnreadCount]);
 
   const handleHostClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (isLoggedIn && !isHost) {
@@ -78,6 +120,26 @@ export default function Header({ user }: HeaderProps) {
                   <span className="hidden md:inline">Salir</span>
                 </button>
               </form>
+            )}
+
+            {isLoggedIn && (
+              <Link
+                href="/mensajes"
+                className={clsx(
+                  "relative flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 lg:py-2 text-xs lg:text-sm font-semibold rounded-full border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-sm hover:border-slate-300 transition-all whitespace-nowrap",
+                  {
+                    "bg-emerald-50 border-emerald-300 text-emerald-800 font-bold": pathname.startsWith('/mensajes')
+                  }
+                )}
+              >
+                <ChatBubbleLeftRightIcon className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-emerald-600 shrink-0" />
+                <span>Mensajes</span>
+                {unreadCount > 0 && (
+                  <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
+                    {unreadCount > 99 ? '99+' : unreadCount}
+                  </span>
+                )}
+              </Link>
             )}
 
             <Link

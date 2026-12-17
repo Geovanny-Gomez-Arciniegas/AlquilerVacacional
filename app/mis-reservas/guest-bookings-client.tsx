@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { FormattedBooking } from '@/app/lib/definitions';
 import { cancelBooking } from '@/app/lib/actions';
 import { formatDateSpanish } from '@/app/lib/utils';
@@ -11,7 +12,8 @@ import {
   CheckCircleIcon, 
   XCircleIcon,
   ClockIcon,
-  ChevronRightIcon
+  ChevronRightIcon,
+  ChatBubbleLeftRightIcon
 } from '@heroicons/react/24/outline';
 
 interface GuestBookingsClientProps {
@@ -19,7 +21,34 @@ interface GuestBookingsClientProps {
 }
 
 export default function GuestBookingsClient({ bookings }: GuestBookingsClientProps) {
+  const router = useRouter();
   const [cancellingId, setCancellingId] = useState<string | null>(null);
+  const [openingChatId, setOpeningChatId] = useState<string | null>(null);
+
+  const handleOpenChat = async (booking: FormattedBooking) => {
+    if (!booking.property_id || openingChatId) return;
+    setOpeningChatId(booking.id);
+    try {
+      const res = await fetch('/api/messages/conversations', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          propertyId: booking.property_id,
+          bookingId: booking.id,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      if (res.ok && data?.conversationId) {
+        router.push(`/mensajes?c=${data.conversationId}`);
+      } else {
+        router.push('/mensajes');
+      }
+    } catch {
+      router.push('/mensajes');
+    } finally {
+      setOpeningChatId(null);
+    }
+  };
 
   const formatPrice = (val: number) => {
     const numericVal = Number(val);
@@ -125,7 +154,18 @@ export default function GuestBookingsClient({ bookings }: GuestBookingsClientPro
                     <div className="text-[10px] uppercase font-bold text-slate-400">Total pagado</div>
                     <div className="text-lg font-black text-emerald-600">{formatPrice(b.total_price)}</div>
                   </div>
-                  <div className="flex items-center gap-2 w-full sm:w-auto">
+                  <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
+                    {b.property_id && (
+                      <button
+                        type="button"
+                        onClick={() => handleOpenChat(b)}
+                        disabled={openingChatId === b.id}
+                        className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold inline-flex items-center gap-1.5 transition-colors disabled:opacity-50"
+                      >
+                        <ChatBubbleLeftRightIcon className="w-3.5 h-3.5" />
+                        <span>{openingChatId === b.id ? 'Abriendo...' : 'Mensaje al anfitrión'}</span>
+                      </button>
+                    )}
                     {b.property_id && (
                       <Link
                         href={`/alojamientos/${b.property_id}`}

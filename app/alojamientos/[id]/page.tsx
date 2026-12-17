@@ -9,14 +9,15 @@ import { auth } from '@/auth';
 import BookingWidget from './booking-widget';
 import ReviewsSection from './reviews-section';
 import PropertyGallery from './property-gallery';
+import ContactHostButton from './contact-host-button';
 import { 
   StarIcon, 
   MapPinIcon, 
-  ChevronLeftIcon,
-  CheckCircleIcon
+  ChevronLeftIcon
 } from '@heroicons/react/24/solid';
 
 import PropertyMap from '@/app/ui/map/property-map';
+import PropertyAmenities from '@/app/ui/amenities/property-amenities';
 
 export default async function PropertyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -106,7 +107,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
         <div className="lg:col-span-2 space-y-8">
           
           {/* Info del anfitrión y capacidad */}
-          <div className="flex items-center justify-between pb-6 border-b border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
             <div>
               <h2 className="text-xl font-bold text-slate-800">
                 Alojamiento entero anfitrión: {property.host_name}
@@ -119,8 +120,17 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
                 <span>{property.bathrooms} {property.bathrooms === 1 ? 'baño' : 'baños'}</span>
               </div>
             </div>
-            <div className="w-14 h-14 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600 font-black text-xl shadow-inner">
-              {property.host_name ? property.host_name.charAt(0).toUpperCase() : 'H'}
+            <div className="flex items-center gap-3">
+              <ContactHostButton
+                propertyId={property.id}
+                propertyTitle={property.title}
+                hostName={property.host_name || 'Anfitrión'}
+                isLoggedIn={isLoggedIn}
+                isOwnProperty={Boolean((session?.user as any)?.id && String((session?.user as any).id) === String(property.host_id))}
+              />
+              <div className="w-14 h-14 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-600 font-black text-xl shadow-inner shrink-0">
+                {property.host_name ? property.host_name.charAt(0).toUpperCase() : 'H'}
+              </div>
             </div>
           </div>
 
@@ -133,17 +143,7 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
           </div>
 
           {/* Comodidades */}
-          <div className="space-y-4 pb-6 border-b border-slate-100">
-            <h3 className="text-lg font-bold text-slate-800">Lo que ofrece este lugar</h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              {property.amenities.map(amenity => (
-                <div key={amenity} className="flex items-center gap-3 text-slate-600">
-                  <CheckCircleIcon className="w-5 h-5 text-emerald-500" />
-                  <span>{amenity}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+          <PropertyAmenities amenities={property.amenities || []} />
 
           {/* Mapa Interactivo de Ubicación */}
           <PropertyMap

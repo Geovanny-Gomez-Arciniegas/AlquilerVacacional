@@ -77,18 +77,16 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
 
   if (!isOpen) return null;
 
-  // Calcular noches y montos
+  // Calcular noches y montos (cobro limpio al huésped, sin recargo de comisión de servicio)
   const nights = getNightsBetween(checkIn, checkOut);
   let subtotal = 0;
   let cleaningFee = 0;
-  let serviceFee = 0;
   let total = 0;
 
   if (nights > 0) {
     subtotal = property.price_per_night * nights;
-    cleaningFee = Math.round(property.price_per_night * 0.15); // 15% tarifa fija de limpieza
-    serviceFee = Math.round(subtotal * 0.08); // 8% de comisión de servicio
-    total = subtotal + cleaningFee + serviceFee;
+    cleaningFee = Math.max(0, Math.round(Number(property.cleaning_fee) || 0));
+    total = subtotal + cleaningFee;
   }
 
   const handleBook = async (e: React.FormEvent) => {
@@ -255,17 +253,20 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                     <span>{formatPrice(property.price_per_night)} x {nights} {nights === 1 ? 'noche' : 'noches'}</span>
                     <span>{formatPrice(subtotal)}</span>
                   </div>
-                  <div className="flex justify-between text-sm text-slate-600">
-                    <span>Tarifa única de limpieza</span>
-                    <span>{formatPrice(cleaningFee)}</span>
-                  </div>
-                  <div className="flex justify-between text-sm text-slate-600">
-                    <span>Comisión de servicio EcoBooking</span>
-                    <span>{formatPrice(serviceFee)}</span>
-                  </div>
+                  {cleaningFee > 0 ? (
+                    <div className="flex justify-between text-sm text-slate-600">
+                      <span>Tarifa de aseo (pago único)</span>
+                      <span>{formatPrice(cleaningFee)}</span>
+                    </div>
+                  ) : (
+                    <div className="flex justify-between text-sm text-emerald-700">
+                      <span>Servicio de aseo</span>
+                      <span className="font-bold">Incluido</span>
+                    </div>
+                  )}
                   <hr className="border-slate-100" />
                   <div className="flex justify-between text-base font-extrabold text-slate-800">
-                    <span>Total estimado</span>
+                    <span>Total a pagar</span>
                     <span className="text-emerald-600">{formatPrice(total)}</span>
                   </div>
                 </div>
