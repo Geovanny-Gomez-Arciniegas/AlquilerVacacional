@@ -16,6 +16,7 @@ export async function ensureDynamicPricingSchema(): Promise<void> {
       await sql`
         ALTER TABLE properties
           ADD COLUMN IF NOT EXISTS weekend_price DECIMAL(10, 2),
+          ADD COLUMN IF NOT EXISTS cleaning_fee DECIMAL(10, 2) NOT NULL DEFAULT 0,
           ADD COLUMN IF NOT EXISTS min_price_floor DECIMAL(10, 2),
           ADD COLUMN IF NOT EXISTS max_price_ceiling DECIMAL(10, 2),
           ADD COLUMN IF NOT EXISTS min_nights_default INT NOT NULL DEFAULT 1,
@@ -53,7 +54,11 @@ export async function ensureDynamicPricingSchema(): Promise<void> {
 
       await sql`
         ALTER TABLE bookings
-          ADD COLUMN IF NOT EXISTS inventory_unit_id UUID REFERENCES inventory_units(id) ON DELETE SET NULL
+          ADD COLUMN IF NOT EXISTS inventory_unit_id UUID REFERENCES inventory_units(id) ON DELETE SET NULL,
+          ADD COLUMN IF NOT EXISTS cleaning_fee DECIMAL(10, 2) NOT NULL DEFAULT 0,
+          ADD COLUMN IF NOT EXISTS platform_fee_rate DECIMAL(5, 4) NOT NULL DEFAULT 0.10,
+          ADD COLUMN IF NOT EXISTS platform_fee DECIMAL(10, 2) NOT NULL DEFAULT 0,
+          ADD COLUMN IF NOT EXISTS host_payout DECIMAL(10, 2)
       `;
 
       await sql`

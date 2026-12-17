@@ -7,7 +7,8 @@ import { signIn, signOut, auth } from '@/auth';
 import { fetchPropertyPricingBundle } from './data';
 import { calculateStayQuote } from './pricing-engine';
 import { ensureDynamicPricingSchema } from './pricing-schema';
-import { addDaysToDateString, getNightsBetween } from './utils';
+import { recordBookingSystemMessage } from './messaging';
+import { addDaysToDateString, formatDateSpanish, getNightsBetween } from './utils';
 import {
   generateIcalToken,
   syncExternalCalendarById,
@@ -128,6 +129,7 @@ export async function createProperty(formData: FormData, hostId: string) {
   const category = formData.get('category') as string;
   const location = formData.get('location') as string;
   const price = Math.max(1, Math.floor(Number(formData.get('price')) || 1));
+  const cleaningFee = Math.max(0, Math.floor(Number(formData.get('cleaningFee')) || 0));
   const capacity = Math.max(1, Math.floor(Number(formData.get('capacity')) || 1));
   const bedrooms = Math.max(1, Math.floor(Number(formData.get('bedrooms')) || 1));
   const bathrooms = Math.max(1, Math.floor(Number(formData.get('bathrooms')) || 1));
@@ -188,8 +190,8 @@ export async function createProperty(formData: FormData, hostId: string) {
     }
 
     const insertedProperty = await sql`
-      INSERT INTO properties (host_id, title, description, city, country, address, latitude, longitude, category, price_per_night, max_guests, bedrooms, bathrooms, amenities, rating, inventory_unit_id)
-      VALUES (${hostId}, ${title}, ${description}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${capacity}, ${bedrooms}, ${bathrooms}, ${`{${amenities.join(',')}}`}, 5.0, ${resolvedUnitId})
+      INSERT INTO properties (host_id, title, description, city, country, address, latitude, longitude, category, price_per_night, cleaning_fee, max_guests, bedrooms, bathrooms, amenities, rating, inventory_unit_id)
+      VALUES (${hostId}, ${title}, ${description}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${cleaningFee}, ${capacity}, ${bedrooms}, ${bathrooms}, ${`{${amenities.join(',')}}`}, 5.0, ${resolvedUnitId})
       RETURNING id
     `;
 
@@ -217,6 +219,7 @@ export async function updateProperty(id: string, formData: FormData) {
   const category = formData.get('category') as string;
   const location = formData.get('location') as string;
   const price = Math.max(1, Math.floor(Number(formData.get('price')) || 1));
+  const cleaningFee = Math.max(0, Math.floor(Number(formData.get('cleaningFee')) || 0));
   const capacity = Math.max(1, Math.floor(Number(formData.get('capacity')) || 1));
   const bedrooms = Math.max(1, Math.floor(Number(formData.get('bedrooms')) || 1));
   const bathrooms = Math.max(1, Math.floor(Number(formData.get('bathrooms')) || 1));
@@ -325,6 +328,7 @@ export async function updateProperty(id: string, formData: FormData) {
         longitude = ${longitude},
         category = ${category},
         price_per_night = ${price},
+        cleaning_fee = ${cleaningFee},
         max_guests = ${capacity},
         bedrooms = ${bedrooms},
         bathrooms = ${bathrooms},
@@ -477,6 +481,7 @@ export async function createBooking(formData: FormData) {
   const quote = calculateStayQuote(startDate, endDate, bogotaToday, {
     basePrice: pricingBundle.basePrice,
     weekendPrice: pricingBundle.weekendPrice,
+    cleaningFee: pricingBundle.cleaningFee,
     minPriceFloor: pricingBundle.minPriceFloor,
     maxPriceCeiling: pricingBundle.maxPriceCeiling,
     minNightsDefault: pricingBundle.minNightsDefault,
@@ -491,6 +496,10 @@ export async function createBooking(formData: FormData) {
 
   const authoritativeTotalPrice =
     quote.totalPrice > 0 ? quote.totalPrice : Math.max(1, fallbackTotalPrice || 1);
+  const authoritativeCleaningFee = quote.cleaningFee;
+  const authoritativePlatformFeeRate = quote.platformFeeRate;
+  const authoritativePlatformFee = quote.platformFee;
+  const authoritativeHostPayout = quote.hostPayout;
 
   if (!guestId) {
     const session = await auth();
@@ -509,8 +518,32 @@ export async function createBooking(formData: FormData) {
 
   try {
     const inserted = await sql`
-      INSERT INTO bookings (property_id, inventory_unit_id, guest_id, start_date, end_date, total_price, status)
-      VALUES (${propertyId}, ${bookingUnitId}, ${guestId}, ${startDate}, ${endDate}, ${authoritativeTotalPrice}, 'confirmed')
+      INSERT INTO bookings (
+        property_id,
+        inventory_unit_id,
+        guest_id,
+        start_date,
+        end_date,
+        total_price,
+        cleaning_fee,
+        platform_fee_rate,
+        platform_fee,
+        host_payout,
+        status
+      )
+      VALUES (
+        ${propertyId},
+        ${bookingUnitId},
+        ${guestId},
+        ${startDate},
+        ${endDate},
+        ${authoritativeTotalPrice},
+        ${authoritativeCleaningFee},
+        ${authoritativePlatformFeeRate},
+        ${authoritativePlatformFee},
+        ${authoritativeHostPayout},
+        'confirmed'
+      )
       RETURNING id
     `;
 
@@ -527,7 +560,24 @@ export async function createBooking(formData: FormData) {
       }
     }
 
+    if (bookingId) {
+      const formattedTotal = new Intl.NumberFormat('es-CO', {
+        style: 'currency',
+        currency: 'COP',
+        minimumFractionDigits: 0,
+        maximumFractionDigits: 0,
+      }).format(authoritativeTotalPrice);
+
+      await recordBookingSystemMessage({
+        propertyId,
+        guestId,
+        bookingId: String(bookingId),
+        systemText: `✅ Reserva confirmada del ${formatDateSpanish(startDate)} al ${formatDateSpanish(endDate)} · Total: ${formattedTotal}. Ya pueden coordinar la llegada y detalles de la estadía por este chat.`,
+      });
+    }
+
     revalidatePath('/mis-reservas');
+    revalidatePath('/mensajes');
     await revalidatePropertyAndSiblings(propertyId, bookingUnitId);
     return { success: true, totalPrice: authoritativeTotalPrice };
   } catch (error: any) {
@@ -543,9 +593,13 @@ export async function createBooking(formData: FormData) {
 export async function cancelBooking(bookingId: string) {
   try {
     const bookingRes = await sql`
-      SELECT property_id, inventory_unit_id FROM bookings WHERE id = ${bookingId} LIMIT 1
+      SELECT property_id, guest_id, inventory_unit_id, start_date, end_date
+      FROM bookings
+      WHERE id = ${bookingId}
+      LIMIT 1
     `;
     const propId = bookingRes.rows[0]?.property_id ? String(bookingRes.rows[0].property_id) : null;
+    const guestId = bookingRes.rows[0]?.guest_id ? String(bookingRes.rows[0].guest_id) : null;
     const unitId = bookingRes.rows[0]?.inventory_unit_id ? String(bookingRes.rows[0].inventory_unit_id) : null;
 
     await sql`
@@ -554,7 +608,34 @@ export async function cancelBooking(bookingId: string) {
       WHERE id = ${bookingId}
     `;
 
+    if (propId && guestId) {
+      const startStr = bookingRes.rows[0]?.start_date
+        ? formatDateSpanish(
+            bookingRes.rows[0].start_date instanceof Date
+              ? bookingRes.rows[0].start_date.toISOString().split('T')[0]
+              : String(bookingRes.rows[0].start_date).split('T')[0]
+          )
+        : '';
+      const endStr = bookingRes.rows[0]?.end_date
+        ? formatDateSpanish(
+            bookingRes.rows[0].end_date instanceof Date
+              ? bookingRes.rows[0].end_date.toISOString().split('T')[0]
+              : String(bookingRes.rows[0].end_date).split('T')[0]
+          )
+        : '';
+
+      await recordBookingSystemMessage({
+        propertyId: propId,
+        guestId,
+        bookingId,
+        systemText: startStr && endStr
+          ? `❌ La reserva del ${startStr} al ${endStr} fue cancelada.`
+          : '❌ La reserva fue cancelada.',
+      });
+    }
+
     revalidatePath('/mis-reservas');
+    revalidatePath('/mensajes');
     if (propId) {
       await revalidatePropertyAndSiblings(propId, unitId);
     } else {
@@ -701,6 +782,7 @@ export async function updatePropertyPricingConfig(
   config: {
     basePrice: number;
     weekendPrice?: number | null;
+    cleaningFee?: number | null;
     minPriceFloor?: number | null;
     maxPriceCeiling?: number | null;
     minNightsDefault?: number;
@@ -714,6 +796,7 @@ export async function updatePropertyPricingConfig(
     config.weekendPrice && Number(config.weekendPrice) > 0
       ? Math.floor(Number(config.weekendPrice))
       : null;
+  const cleaningFee = Math.max(0, Math.floor(Number(config.cleaningFee) || 0));
   const minPriceFloor =
     config.minPriceFloor && Number(config.minPriceFloor) > 0
       ? Math.floor(Number(config.minPriceFloor))
@@ -733,6 +816,7 @@ export async function updatePropertyPricingConfig(
     SET
       price_per_night = ${basePrice},
       weekend_price = ${weekendPrice},
+      cleaning_fee = ${cleaningFee},
       min_price_floor = ${minPriceFloor},
       max_price_ceiling = ${maxPriceCeiling},
       min_nights_default = ${minNightsDefault}

@@ -8,13 +8,17 @@ import {
 } from './definitions';
 import { addDaysToDateString, getNightsBetween } from './utils';
 
+export const DEFAULT_HOST_COMMISSION_RATE = 0.10; // 10% comisión al anfitrión (Host-Only Fee)
+
 export interface PropertyPricingInput {
   basePrice: number;
   weekendPrice?: number | null;
+  cleaningFee?: number | null;
   minPriceFloor?: number | null;
   maxPriceCeiling?: number | null;
   minNightsDefault?: number;
-  ecoFeeRate?: number; // Default 0.05 (5% aporte turismo sostenible)
+  platformFeeRate?: number; // Default 0.10 (10% comisión EcoBooking al anfitrión)
+  ecoFeeRate?: number; // Deprecated: 0 para cobro limpio al huésped
   overrides?: CalendarDayOverride[];
   rules?: PricingRule[];
   bookedRanges?: BookedDateRange[];
@@ -267,7 +271,9 @@ export function calculateStayQuote(
   todayStr: string,
   config: PropertyPricingInput
 ): PriceQuote {
-  const ecoFeeRate = config.ecoFeeRate ?? 0.05;
+  const cleaningFee = Math.max(0, Math.round(Number(config.cleaningFee) || 0));
+  const platformFeeRate = config.platformFeeRate ?? DEFAULT_HOST_COMMISSION_RATE;
+  const ecoFeeRate = 0;
   const nights = getNightsBetween(startDate, endDate);
 
   if (!startDate || !endDate || nights <= 0) {
@@ -278,6 +284,10 @@ export function calculateStayQuote(
       subtotal: 0,
       discountTotal: 0,
       discountLabels: [],
+      cleaningFee,
+      platformFeeRate,
+      platformFee: 0,
+      hostPayout: 0,
       ecoFee: 0,
       ecoFeeRate,
       totalPrice: 0,
@@ -396,8 +406,10 @@ export function calculateStayQuote(
     discountLabels.push(appliedPromoRule.name);
   }
 
-  const ecoFee = Math.round(subtotal * ecoFeeRate);
-  const totalPrice = subtotal + ecoFee;
+  const ecoFee = 0;
+  const totalPrice = subtotal + cleaningFee;
+  const platformFee = Math.round(totalPrice * platformFeeRate);
+  const hostPayout = Math.max(0, totalPrice - platformFee);
   const averageNightlyPrice = Math.round(subtotal / nights);
 
   let validationError: string | undefined;
@@ -418,6 +430,10 @@ export function calculateStayQuote(
     subtotal,
     discountTotal,
     discountLabels,
+    cleaningFee,
+    platformFeeRate,
+    platformFee,
+    hostPayout,
     ecoFee,
     ecoFeeRate,
     totalPrice,

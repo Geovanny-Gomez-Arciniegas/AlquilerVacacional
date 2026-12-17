@@ -49,6 +49,7 @@ export default function AdminDashboardClient({
   const [formLatitude, setFormLatitude] = useState<number | null>(null);
   const [formLongitude, setFormLongitude] = useState<number | null>(null);
   const [formPrice, setFormPrice] = useState(250000);
+  const [formCleaningFee, setFormCleaningFee] = useState(0);
   const [formCapacity, setFormCapacity] = useState(4);
   const [formBedrooms, setFormBedrooms] = useState(2);
   const [formBathrooms, setFormBathrooms] = useState(1);
@@ -80,6 +81,7 @@ export default function AdminDashboardClient({
       property.longitude !== null && property.longitude !== undefined ? Number(property.longitude) : null
     );
     setFormPrice(property.price_per_night);
+    setFormCleaningFee(Math.max(0, Number(property.cleaning_fee) || 0));
     setFormCapacity(property.max_guests);
     setFormBedrooms(property.bedrooms);
     setFormBathrooms(property.bathrooms);
@@ -208,6 +210,7 @@ export default function AdminDashboardClient({
     if (formLatitude !== null) formData.append('latitude', formLatitude.toString());
     if (formLongitude !== null) formData.append('longitude', formLongitude.toString());
     formData.append('price', Math.max(1, formPrice).toString());
+    formData.append('cleaningFee', Math.max(0, formCleaningFee).toString());
     formData.append('capacity', Math.max(1, formCapacity).toString());
     formData.append('bedrooms', Math.max(1, formBedrooms).toString());
     formData.append('bathrooms', Math.max(1, formBathrooms).toString());
@@ -399,9 +402,28 @@ export default function AdminDashboardClient({
               </div>
 
               <div className="space-y-4">
-                <div>
-                  <label className="block text-xs font-bold text-slate-600 mb-1">Precio / Noche *</label>
-                  <PricePerNightInput value={formPrice} onChange={setFormPrice} />
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">Precio / Noche *</label>
+                    <PricePerNightInput value={formPrice} onChange={setFormPrice} />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-bold text-slate-600 mb-1">
+                      Tarifa de aseo (pago único)
+                    </label>
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={formCleaningFee === 0 ? '' : String(formCleaningFee)}
+                      onFocus={(e) => e.currentTarget.select()}
+                      onChange={(e) => {
+                        const digits = e.target.value.replace(/\D/g, '');
+                        setFormCleaningFee(digits ? Number(digits) : 0);
+                      }}
+                      placeholder="0 (Incluido)"
+                      className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800"
+                    />
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>

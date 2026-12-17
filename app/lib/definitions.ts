@@ -25,6 +25,7 @@ export type Property = {
   category: string;
   price_per_night: number;
   weekend_price?: number | null;
+  cleaning_fee?: number;
   min_price_floor?: number | null;
   max_price_ceiling?: number | null;
   min_nights_default?: number;
@@ -137,6 +138,10 @@ export type PriceQuote = {
   subtotal: number;
   discountTotal: number;
   discountLabels: string[];
+  cleaningFee: number;
+  platformFeeRate: number;
+  platformFee: number;
+  hostPayout: number;
   ecoFee: number;
   ecoFeeRate: number;
   totalPrice: number;
@@ -229,6 +234,43 @@ export type PropertyFilters = {
   amenities?: string[];
   startDate?: string;
   endDate?: string;
+};
+
+export type MessageType = 'text' | 'system';
+
+export type ConversationSummary = {
+  id: string;
+  property_id: string;
+  property_title: string;
+  property_city: string;
+  property_price: number;
+  property_image: string | null;
+  guest_id: string;
+  guest_name: string;
+  host_id: string;
+  host_name: string;
+  booking_id: string | null;
+  booking_status: BookingStatus | null;
+  booking_start_date: string | null;
+  booking_end_date: string | null;
+  booking_total_price: number | null;
+  has_confirmed_booking: boolean;
+  last_message_preview: string | null;
+  last_message_at: string;
+  unread_count: number;
+  counterparty_last_read_at: string | null;
+  viewer_role: 'guest' | 'host';
+};
+
+export type ChatMessage = {
+  id: string;
+  conversation_id: string;
+  sender_id: string | null;
+  sender_name: string | null;
+  message_type: MessageType;
+  body: string;
+  was_redacted: boolean;
+  created_at: string;
 };
 
 

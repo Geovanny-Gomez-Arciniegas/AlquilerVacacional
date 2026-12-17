@@ -13,6 +13,7 @@ export const authConfig = {
 
       const isHostRoute = pathname.startsWith('/host');
       const isBookingsRoute = pathname.startsWith('/mis-reservas');
+      const isMessagesRoute = pathname.startsWith('/mensajes');
       const isDashboardRoute = pathname.startsWith('/dashboard');
       const isLoginRoute = pathname.startsWith('/login');
 
@@ -25,8 +26,8 @@ export const authConfig = {
         return true;
       }
 
-      // 2. Rutas de Reservas y Dashboard
-      if (isBookingsRoute || isDashboardRoute) {
+      // 2. Rutas de Reservas, Mensajes y Dashboard
+      if (isBookingsRoute || isMessagesRoute || isDashboardRoute) {
         if (!isLoggedIn) return false;
         return true;
       }
@@ -54,4 +55,4 @@ export const authConfig = {
     },
   },
   providers: [],
-} satisfies NextAuthConfig;
+} satisfies NextAuthConfig;

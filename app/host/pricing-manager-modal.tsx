@@ -79,6 +79,7 @@ export default function PricingManagerModal({
   // Estado de configuración base y guardrails
   const [basePrice, setBasePrice] = useState('');
   const [weekendPrice, setWeekendPrice] = useState('');
+  const [cleaningFee, setCleaningFee] = useState('');
   const [minPriceFloor, setMinPriceFloor] = useState('');
   const [maxPriceCeiling, setMaxPriceCeiling] = useState('');
   const [minNightsDefault, setMinNightsDefault] = useState('1');
@@ -105,6 +106,7 @@ export default function PricingManagerModal({
       setBundle(data);
       setBasePrice(String(Math.round(data.basePrice || 0)));
       setWeekendPrice(data.weekendPrice ? String(Math.round(data.weekendPrice)) : '');
+      setCleaningFee(data.cleaningFee ? String(Math.round(data.cleaningFee)) : '');
       setMinPriceFloor(data.minPriceFloor ? String(Math.round(data.minPriceFloor)) : '');
       setMaxPriceCeiling(data.maxPriceCeiling ? String(Math.round(data.maxPriceCeiling)) : '');
       setMinNightsDefault(String(data.minNightsDefault || 1));
@@ -183,6 +185,7 @@ export default function PricingManagerModal({
         await updatePropertyPricingConfig(propertyId, {
           basePrice: Math.max(1, Number(basePrice) || 1),
           weekendPrice: weekendPrice ? Number(weekendPrice) : null,
+          cleaningFee: cleaningFee ? Number(cleaningFee) : 0,
           minPriceFloor: minPriceFloor ? Number(minPriceFloor) : null,
           maxPriceCeiling: maxPriceCeiling ? Number(maxPriceCeiling) : null,
           minNightsDefault: Math.max(1, Number(minNightsDefault) || 1),
@@ -637,8 +640,13 @@ export default function PricingManagerModal({
             </div>
           ) : activeTab === 'base' ? (
             <form onSubmit={handleSaveBaseConfig} className="space-y-4">
-              <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100 text-xs text-emerald-900">
-                <strong>Protección de rentabilidad (Guardrails):</strong> aunque actives descuentos por estadía larga o último minuto, el sistema <strong>nunca</strong> cobrará por debajo de tu piso mínimo.
+              <div className="p-3.5 rounded-2xl bg-emerald-50/70 border border-emerald-100 text-xs text-emerald-900 space-y-1">
+                <p>
+                  <strong>Protección de rentabilidad (Guardrails):</strong> aunque actives descuentos por estadía larga o último minuto, el sistema <strong>nunca</strong> cobrará por debajo de tu piso mínimo.
+                </p>
+                <p className="text-[11px] text-emerald-800">
+                  <strong>Comisión EcoBooking (10%):</strong> el huésped ve un cobro 100% limpio (noches + tarifa de aseo). La comisión del 10% se descuenta de tu liquidación como anfitrión (recibes el 90% neto).
+                </p>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -698,6 +706,21 @@ export default function PricingManagerModal({
                     onFocus={(e) => e.currentTarget.select()}
                     onChange={(e) => setMaxPriceCeiling(sanitizePositiveDigits(e.target.value))}
                     placeholder="Opcional"
+                    className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Tarifa de aseo — pago único por estadía (COP)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    value={cleaningFee}
+                    onFocus={(e) => e.currentTarget.select()}
+                    onChange={(e) => setCleaningFee(e.target.value.replace(/\D/g, ''))}
+                    placeholder="0 (Servicio de aseo incluido)"
                     className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold"
                   />
                 </div>
