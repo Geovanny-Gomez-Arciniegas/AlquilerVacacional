@@ -1,8 +1,11 @@
+import { cache } from 'react';
+import type { Metadata } from 'next';
 import {
   fetchPropertyById,
   fetchPropertyReviews,
   fetchPropertyPricingBundle,
 } from '@/app/lib/data';
+import { buildSocialDescription, toAbsoluteUrl } from '@/app/lib/site-url';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/auth';
@@ -19,13 +22,80 @@ import {
 import PropertyMap from '@/app/ui/map/property-map';
 import PropertyAmenities from '@/app/ui/amenities/property-amenities';
 
+const getCachedProperty = cache(async (id: string) => fetchPropertyById(id));
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const property = await getCachedProperty(id);
+
+  if (!property) {
+    return {
+      title: 'Alojamiento no encontrado',
+      description: 'El alojamiento que buscas no está disponible en EcoBooking.',
+    };
+  }
+
+  const pageTitle = `${property.title} · ${property.city}`;
+  const fallbackDescription = `${property.category} en ${property.city}, ${property.country} · Hasta ${property.max_guests} huéspedes, ${property.bedrooms} ${property.bedrooms === 1 ? 'habitación' : 'habitaciones'} y ${property.bathrooms} ${property.bathrooms === 1 ? 'baño' : 'baños'}.`;
+  const socialDescription = buildSocialDescription(
+    property.description,
+    fallbackDescription,
+    165
+  );
+
+  const primaryImage =
+    property.images?.find((img) => img.is_primary) || property.images?.[0];
+  const hasPrimaryImage = Boolean(primaryImage?.url);
+  const ogImageUrl = hasPrimaryImage
+    ? toAbsoluteUrl(String(primaryImage!.url))
+    : toAbsoluteUrl('/og-ecobooking.jpg');
+  const pageUrl = toAbsoluteUrl(`/alojamientos/${property.id}`);
+
+  const ogImageDescriptor = hasPrimaryImage
+    ? {
+        url: ogImageUrl,
+        alt: `${property.title} en ${property.city}`,
+      }
+    : {
+        url: ogImageUrl,
+        width: 1200,
+        height: 630,
+        alt: 'EcoBooking Santa Marta — Alquiler Vacacional',
+        type: 'image/jpeg',
+      };
+
+  return {
+    title: pageTitle,
+    description: socialDescription,
+    openGraph: {
+      type: 'website',
+      locale: 'es_CO',
+      siteName: 'EcoBooking',
+      url: pageUrl,
+      title: pageTitle,
+      description: socialDescription,
+      images: [ogImageDescriptor],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: pageTitle,
+      description: socialDescription,
+      images: [ogImageUrl],
+    },
+  };
+}
+
 export default async function PropertyPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   const session = await auth();
   const isLoggedIn = !!session?.user;
 
   const [property, reviews, pricingBundle] = await Promise.all([
-    fetchPropertyById(id),
+    getCachedProperty(id),
     fetchPropertyReviews(id),
     fetchPropertyPricingBundle(id),
   ]);
