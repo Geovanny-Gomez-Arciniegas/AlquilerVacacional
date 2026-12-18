@@ -541,6 +541,28 @@ export default function AmenityIcon({
         </svg>
       );
 
+    case 'parqueadero_privado':
+      return (
+        <svg {...svgProps}>
+          <path d="M3.5 9.5 12 4l8.5 5.5" />
+          <path d="M5.5 14 7 10.5a1.5 1.5 0 0 1 1.4-1h7.2a1.5 1.5 0 0 1 1.4 1L18.5 14" />
+          <rect x="4.5" y="14" width="15" height="4.5" rx="1.2" />
+          <path d="M6.8 18.5V20M17.2 18.5V20" />
+          <circle cx="7.8" cy="16.2" r="0.7" fill="currentColor" stroke="none" />
+          <circle cx="16.2" cy="16.2" r="0.7" fill="currentColor" stroke="none" />
+        </svg>
+      );
+
+    case 'parqueadero_sujeto_disponibilidad':
+      return (
+        <svg {...svgProps}>
+          <path d="M12 19H6a2.5 2.5 0 0 1-2.5-2.5v-10A2.5 2.5 0 0 1 6 4h8.5A2.5 2.5 0 0 1 17 6.5v3.2" />
+          <path d="M7.5 14.5v-7h2.7a2.1 2.1 0 0 1 0 4.2H7.5" />
+          <circle cx="17" cy="16.5" r="3.8" />
+          <path d="M17 14.8v1.8l1.2.8" />
+        </svg>
+      );
+
     case 'piscina':
       return (
         <svg {...svgProps}>
