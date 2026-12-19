@@ -23,7 +23,8 @@ export async function ensureDynamicPricingSchema(): Promise<void> {
           ADD COLUMN IF NOT EXISTS timezone VARCHAR(50) NOT NULL DEFAULT 'America/Bogota',
           ADD COLUMN IF NOT EXISTS address VARCHAR(255),
           ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION,
-          ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION
+          ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION,
+          ADD COLUMN IF NOT EXISTS is_published BOOLEAN NOT NULL DEFAULT TRUE
       `;
 
       await sql`

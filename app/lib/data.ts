@@ -96,8 +96,8 @@ export async function fetchFilteredProperties(
 
   try {
     const data = await withDbRetry(async () => {
+      await ensureDynamicPricingSchema();
       if (hasDateFilter) {
-        await ensureDynamicPricingSchema();
         return sql<PropertyWithPrimaryImage>`
           SELECT 
             p.id, 
@@ -121,6 +121,7 @@ export async function fetchFilteredProperties(
           LEFT JOIN users u ON p.host_id = u.id
           LEFT JOIN images i ON p.id = i.property_id AND i.is_primary = true
           WHERE
+            COALESCE(p.is_published, true) = true AND
             (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
             (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
             (p.price_per_night >= ${minPrice}) AND
@@ -188,6 +189,7 @@ export async function fetchFilteredProperties(
         LEFT JOIN users u ON p.host_id = u.id
         LEFT JOIN images i ON p.id = i.property_id AND i.is_primary = true
         WHERE
+          COALESCE(p.is_published, true) = true AND
           (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
           (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
           (p.price_per_night >= ${minPrice}) AND
@@ -254,13 +256,14 @@ export async function fetchPropertiesPages(
   const hasDateFilter = Boolean(startDate && endDate);
 
   try {
+    await withDbRetry(() => ensureDynamicPricingSchema());
     let count;
     if (hasDateFilter) {
-      await ensureDynamicPricingSchema();
       count = await sql`
         SELECT COUNT(*)
         FROM properties p
         WHERE
+          COALESCE(p.is_published, true) = true AND
           (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
           (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
           (p.price_per_night >= ${minPrice}) AND
@@ -306,6 +309,7 @@ export async function fetchPropertiesPages(
         SELECT COUNT(*)
         FROM properties p
         WHERE
+          COALESCE(p.is_published, true) = true AND
           (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
           (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
           (p.price_per_night >= ${minPrice}) AND
@@ -404,6 +408,7 @@ export async function fetchHostProperties(hostId: string) {
         p.bathrooms,
         p.amenities,
         p.rating,
+        COALESCE(p.is_published, true) AS is_published,
         p.description,
         i.url AS image_url
       FROM properties p
@@ -422,6 +427,7 @@ export async function fetchHostProperties(hostId: string) {
 export async function fetchAllPropertiesForAdmin() {
   noStore();
   try {
+    await ensureDynamicPricingSchema();
     const data = await sql<PropertyWithPrimaryImage>`
       SELECT 
         p.id, 
@@ -439,6 +445,7 @@ export async function fetchAllPropertiesForAdmin() {
         p.bathrooms,
         p.amenities,
         p.rating,
+        COALESCE(p.is_published, true) AS is_published,
         p.description,
         p.host_id,
         u.name AS host_name,

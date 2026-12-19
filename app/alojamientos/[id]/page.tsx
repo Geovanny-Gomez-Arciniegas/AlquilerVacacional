@@ -32,10 +32,11 @@ export async function generateMetadata({
   const { id } = await params;
   const property = await getCachedProperty(id);
 
-  if (!property) {
+  if (!property || property.is_published === false) {
     return {
       title: 'Alojamiento no encontrado',
       description: 'El alojamiento que buscas no está disponible en EcoBooking.',
+      robots: { index: false, follow: false },
     };
   }
 
@@ -104,6 +105,18 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
     notFound();
   }
 
+  const sessionUser = session?.user as { id?: string; role?: string } | undefined;
+  const isDraft = property.is_published === false;
+  const isOwnerOrAdmin = Boolean(
+    sessionUser &&
+      (sessionUser.role === 'admin' ||
+        (sessionUser.id && String(sessionUser.id) === String(property.host_id)))
+  );
+
+  if (isDraft && !isOwnerOrAdmin) {
+    notFound();
+  }
+
   const publicPricingBundle = pricingBundle
     ? {
         ...pricingBundle,
@@ -126,6 +139,22 @@ export default async function PropertyPage({ params }: { params: Promise<{ id: s
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8 animate-in fade-in duration-500">
       
+      {/* Banner de vista previa si está en borrador */}
+      {isDraft && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs sm:text-sm">
+            <strong className="font-extrabold">Vista previa de borrador:</strong>{' '}
+            Este alojamiento aún no está publicado y no aparece en las búsquedas públicas. Cuando esté listo, publícalo desde tu panel.
+          </div>
+          <Link
+            href="/host"
+            className="px-4 py-2 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-extrabold whitespace-nowrap shrink-0 text-center transition-colors"
+          >
+            Ir a Mis Alojamientos
+          </Link>
+        </div>
+      )}
+
       {/* Botón Volver */}
       <div>
         <Link href="/" className="inline-flex items-center text-sm font-semibold text-emerald-600 hover:text-emerald-700 transition-colors">

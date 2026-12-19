@@ -38,6 +38,7 @@ export type Property = {
   bathrooms: number;
   amenities: string[];
   rating: number;
+  is_published?: boolean;
   created_at: string;
 };
 

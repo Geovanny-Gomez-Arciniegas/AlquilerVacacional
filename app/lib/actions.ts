@@ -197,9 +197,11 @@ export async function createProperty(formData: FormData, hostId: string) {
       }
     }
 
+    const isPublished = formData.get('isPublished') !== 'false';
+
     const insertedProperty = await sql`
-      INSERT INTO properties (host_id, title, description, city, country, address, latitude, longitude, category, price_per_night, cleaning_fee, max_guests, bedrooms, bathrooms, amenities, rating, inventory_unit_id)
-      VALUES (${hostId}, ${title}, ${description}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${cleaningFee}, ${capacity}, ${bedrooms}, ${bathrooms}, ${toPgTextArray(amenities)}, 5.0, ${resolvedUnitId})
+      INSERT INTO properties (host_id, title, description, city, country, address, latitude, longitude, category, price_per_night, cleaning_fee, max_guests, bedrooms, bathrooms, amenities, rating, inventory_unit_id, is_published)
+      VALUES (${hostId}, ${title}, ${description}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${cleaningFee}, ${capacity}, ${bedrooms}, ${bathrooms}, ${toPgTextArray(amenities)}, 5.0, ${resolvedUnitId}, ${isPublished})
       RETURNING id
     `;
 
@@ -324,6 +326,10 @@ export async function updateProperty(id: string, formData: FormData) {
       }
     }
 
+    const rawIsPublished = formData.get('isPublished');
+    const nextIsPublished =
+      rawIsPublished !== null ? rawIsPublished !== 'false' : null;
+
     await sql`
       UPDATE properties
       SET 
@@ -341,7 +347,8 @@ export async function updateProperty(id: string, formData: FormData) {
         bedrooms = ${bedrooms},
         bathrooms = ${bathrooms},
         amenities = ${toPgTextArray(amenities)},
-        inventory_unit_id = ${nextUnitId}
+        inventory_unit_id = ${nextUnitId},
+        is_published = COALESCE(${nextIsPublished}, is_published)
       WHERE id = ${id}
     `;
 
@@ -377,6 +384,20 @@ export async function updateProperty(id: string, formData: FormData) {
   }
 }
 
+
+export async function togglePropertyPublish(propertyId: string, isPublished: boolean) {
+  await assertHostCanManageProperty(propertyId);
+  await ensureDynamicPricingSchema();
+
+  await sql`
+    UPDATE properties
+    SET is_published = ${isPublished}
+    WHERE id = ${propertyId}
+  `;
+
+  await revalidatePropertyAndSiblings(propertyId);
+  return { success: true, isPublished };
+}
 
 export async function deleteProperty(id: string) {
   try {
@@ -468,8 +489,17 @@ export async function createBooking(formData: FormData) {
   // Si el alojamiento tiene calendarios externos (Airbnb/Booking/Vrbo), hacer refresco rápido si lleva >5 min sin sincronizar
   await ensureDynamicPricingSchema();
   const unitLookup = await sql`
-    SELECT inventory_unit_id FROM properties WHERE id = ${propertyId} LIMIT 1
+    SELECT inventory_unit_id, COALESCE(is_published, true) AS is_published
+    FROM properties
+    WHERE id = ${propertyId}
+    LIMIT 1
   `;
+  if (unitLookup.rows.length === 0) {
+    throw new Error('El alojamiento seleccionado no existe.');
+  }
+  if (!unitLookup.rows[0].is_published) {
+    throw new Error('Este alojamiento aún está en borrador y no está disponible para reservas.');
+  }
   const bookingUnitId = unitLookup.rows[0]?.inventory_unit_id
     ? String(unitLookup.rows[0].inventory_unit_id)
     : null;

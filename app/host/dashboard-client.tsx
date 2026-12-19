@@ -16,8 +16,18 @@ import {
   DocumentDuplicateIcon,
   LinkIcon,
   ChatBubbleLeftRightIcon,
+  EyeIcon,
+  EyeSlashIcon,
+  DocumentTextIcon,
+  GlobeAltIcon,
 } from '@heroicons/react/24/outline';
-import { createProperty, updateProperty, deleteProperty, simulateBooking } from '@/app/lib/actions';
+import {
+  createProperty,
+  updateProperty,
+  deleteProperty,
+  simulateBooking,
+  togglePropertyPublish,
+} from '@/app/lib/actions';
 import { compressAndConvertToWebP } from '@/app/lib/image-optimizer';
 import { ArrowUpTrayIcon } from '@heroicons/react/24/outline';
 import SortableImageGrid from '@/app/ui/sortable-image-grid';
@@ -59,6 +69,7 @@ export type HostProperty = {
   bathrooms: number;
   amenities: string[];
   rating: number;
+  is_published?: boolean;
   description: string;
   image_url?: string;
   inventory_unit_id?: string | null;
@@ -132,6 +143,7 @@ export default function DashboardClient({
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [saveError, setSaveError] = useState('');
+  const [formIsPublished, setFormIsPublished] = useState(true);
   const [creatingVersionFrom, setCreatingVersionFrom] = useState<HostProperty | null>(null);
   const [calendarLinkMode, setCalendarLinkMode] = useState<'independent' | 'link_property'>('independent');
   const [linkToPropertyId, setLinkToPropertyId] = useState('');
@@ -158,6 +170,7 @@ export default function DashboardClient({
     setFormAmenities(['wifi', 'aire_acondicionado']);
     setCalendarLinkMode('independent');
     setLinkToPropertyId('');
+    setFormIsPublished(false);
     setIsModalOpen(true);
   };
 
@@ -188,6 +201,7 @@ export default function DashboardClient({
     setFormAmenities(normalizeAmenityList(property.amenities));
     setCalendarLinkMode('link_property');
     setLinkToPropertyId(property.id);
+    setFormIsPublished(false);
     setIsModalOpen(true);
 
     try {
@@ -262,6 +276,7 @@ export default function DashboardClient({
       setLinkToPropertyId('');
     }
 
+    setFormIsPublished(property.is_published !== false);
     setIsModalOpen(true);
 
     // Cargar galería completa de imágenes para esta propiedad en su orden guardado
@@ -374,8 +389,24 @@ export default function DashboardClient({
     }
   };
 
-  const handleSaveProperty = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleTogglePublish = (property: HostProperty) => {
+    const currentlyPublished = property.is_published !== false;
+    startTransition(async () => {
+      try {
+        await togglePropertyPublish(property.id, !currentlyPublished);
+      } catch (err: any) {
+        alert(err?.message || 'No se pudo cambiar el estado de publicación.');
+      }
+    });
+  };
+
+  const submitPropertyWithPublishState = async (
+    publishTarget: boolean,
+    formEl?: HTMLFormElement | null
+  ) => {
+    if (formEl && !formEl.reportValidity()) {
+      return;
+    }
 
     const formData = new FormData();
     formData.append('title', formName);
@@ -391,6 +422,7 @@ export default function DashboardClient({
     formData.append('bedrooms', Math.max(1, formBedrooms).toString());
     formData.append('bathrooms', Math.max(1, formBathrooms).toString());
     formData.append('useDefaultImage', useDefaultImage.toString());
+    formData.append('isPublished', publishTarget ? 'true' : 'false');
     if (!useDefaultImage && formImage) {
       formData.append('image', formImage);
     }
@@ -425,6 +457,11 @@ export default function DashboardClient({
         setSaveError(err?.message || 'No se pudo guardar el alojamiento. Inténtalo de nuevo.');
       }
     });
+  };
+
+  const handleSaveProperty = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    await submitPropertyWithPublishState(true);
   };
 
   const handleSimulateBookingClick = () => {
@@ -629,9 +666,22 @@ export default function DashboardClient({
                   <div>
                     <div className="relative aspect-[16/10] bg-slate-100">
                       <img src={property.image_url} alt={property.title} className="w-full h-full object-cover" />
-                      <span className="absolute top-3 left-3 text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full shadow-sm">
-                        {property.category}
-                      </span>
+                      <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                        <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full shadow-sm">
+                          {property.category}
+                        </span>
+                        {property.is_published === false ? (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-800 bg-amber-100/95 border border-amber-300 px-2.5 py-0.5 rounded-full shadow-sm backdrop-blur-sm">
+                            <DocumentTextIcon className="w-3 h-3 shrink-0" />
+                            Borrador
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-emerald-800 bg-white/95 border border-emerald-200 px-2.5 py-0.5 rounded-full shadow-sm backdrop-blur-sm">
+                            <GlobeAltIcon className="w-3 h-3 shrink-0 text-emerald-600" />
+                            Publicado
+                          </span>
+                        )}
+                      </div>
                       {(property.shared_versions_count || 1) > 1 && (
                         <span
                           title={`Calendario compartido: ${property.inventory_unit_name || 'Unidad física'}`}
@@ -656,6 +706,34 @@ export default function DashboardClient({
                       <div className="text-sm font-extrabold text-slate-800">{formatPrice(property.price_per_night)}</div>
                     </div>
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
+                      {property.is_published === false ? (
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePublish(property)}
+                          title="Publicar alojamiento para que los huéspedes puedan verlo y reservar"
+                          className="px-2.5 py-2 border border-emerald-500 bg-emerald-500 hover:bg-emerald-600 rounded-lg text-white transition-colors flex items-center gap-1 text-[11px] font-extrabold shadow-sm"
+                        >
+                          <GlobeAltIcon className="w-4 h-4 shrink-0" />
+                          <span>Publicar</span>
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleTogglePublish(property)}
+                          title="Ocultar del público y pasar a borrador"
+                          className="p-2 border border-amber-200 bg-amber-50/70 rounded-lg text-amber-700 hover:bg-amber-100 transition-colors"
+                        >
+                          <EyeSlashIcon className="w-4 h-4" />
+                        </button>
+                      )}
+                      <Link
+                        href={`/alojamientos/${property.id}`}
+                        target="_blank"
+                        title={property.is_published === false ? 'Vista previa del borrador' : 'Ver publicación'}
+                        className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors"
+                      >
+                        <EyeIcon className="w-4 h-4" />
+                      </Link>
                       <button
                         type="button"
                         onClick={() => handleCreateVersion(property)}
@@ -1012,9 +1090,62 @@ export default function DashboardClient({
                 accent="emerald"
               />
 
-              <div className="flex justify-end gap-3 pt-4">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 border rounded-xl text-xs">Cancelar</button>
-                <button type="submit" disabled={isPending} className="px-5 py-2 bg-emerald-500 text-white rounded-xl text-xs font-bold uppercase">{isPending ? 'Guardando...' : 'Guardar'}</button>
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pt-4 border-t border-slate-100">
+                <div className="flex items-center gap-2 text-[11px]">
+                  <span
+                    className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-bold ${
+                      formIsPublished
+                        ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                        : 'bg-amber-50 text-amber-800 border border-amber-200'
+                    }`}
+                  >
+                    {formIsPublished ? (
+                      <>
+                        <GlobeAltIcon className="w-3.5 h-3.5" />
+                        <span>Publicado</span>
+                      </>
+                    ) : (
+                      <>
+                        <DocumentTextIcon className="w-3.5 h-3.5" />
+                        <span>En borrador (solo visible para ti)</span>
+                      </>
+                    )}
+                  </span>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsModalOpen(false)}
+                    className="px-4 py-2.5 border border-slate-200 rounded-xl text-xs font-bold text-slate-600 hover:bg-slate-50"
+                  >
+                    Cancelar
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isPending}
+                    onClick={(e) =>
+                      submitPropertyWithPublishState(false, e.currentTarget.form)
+                    }
+                    className="px-4 py-2.5 border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 rounded-xl text-xs font-extrabold transition-colors inline-flex items-center gap-1.5"
+                  >
+                    <DocumentTextIcon className="w-4 h-4" />
+                    <span>{isPending ? 'Guardando...' : 'Guardar borrador'}</span>
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isPending}
+                    className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white rounded-xl text-xs font-extrabold uppercase inline-flex items-center gap-1.5 shadow-sm transition-colors"
+                  >
+                    <GlobeAltIcon className="w-4 h-4" />
+                    <span>
+                      {isPending
+                        ? 'Guardando...'
+                        : editingProperty && formIsPublished
+                          ? 'Guardar cambios'
+                          : 'Publicar alojamiento'}
+                    </span>
+                  </button>
+                </div>
               </div>
             </form>
           </div>
