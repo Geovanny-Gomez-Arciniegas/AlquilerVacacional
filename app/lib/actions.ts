@@ -691,11 +691,19 @@ export async function createReview(formData: FormData) {
   }
 }
 
+const ALLOW_HOST_REGISTRATION = false;
+
 export async function registerUser(formData: FormData) {
   const rawName = (formData.get('name') as string) || '';
   const rawEmail = (formData.get('email') as string) || '';
   const password = (formData.get('password') as string) || '';
   const rawRole = (formData.get('role') as string) || 'guest';
+
+  if (!ALLOW_HOST_REGISTRATION && rawRole === 'host') {
+    return {
+      error: 'El registro de nuevos anfitriones está temporalmente deshabilitado.',
+    };
+  }
 
   const name = rawName.trim();
   const email = rawEmail.trim().toLowerCase();
