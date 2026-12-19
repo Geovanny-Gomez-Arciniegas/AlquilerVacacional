@@ -23,6 +23,10 @@ import {
 import LocationPicker from '@/app/ui/map/location-picker';
 import AmenitiesSelector from '@/app/ui/amenities/amenities-selector';
 import { normalizeAmenityList } from '@/app/lib/amenities';
+import {
+  ALL_COLOMBIA_DESTINATIONS,
+  COLOMBIA_TOURISTIC_DESTINATIONS,
+} from '@/app/lib/colombia-destinations';
 
 const CATEGORIES = ['Cabaña', 'Casa', 'Apartamento', 'Finca', 'Habitación'] as const;
 
@@ -392,8 +396,27 @@ export default function AdminDashboardClient({
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-600">Ciudad *</label>
-                    <input required value={formLocation} onChange={e => setFormLocation(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs" />
+                    <label className="block text-xs font-bold text-slate-600">Ciudad / Pueblo *</label>
+                    <select
+                      required
+                      value={formLocation}
+                      onChange={e => setFormLocation(e.target.value)}
+                      className="w-full px-3 py-2 bg-white border rounded-xl text-xs"
+                    >
+                      <option value="">-- Selecciona un destino --</option>
+                      {formLocation && !ALL_COLOMBIA_DESTINATIONS.includes(formLocation) && (
+                        <option value={formLocation}>{formLocation} (actual)</option>
+                      )}
+                      {COLOMBIA_TOURISTIC_DESTINATIONS.map((group) => (
+                        <optgroup key={group.region} label={group.region}>
+                          {group.places.map((place) => (
+                            <option key={place} value={place}>
+                              {place}
+                            </option>
+                          ))}
+                        </optgroup>
+                      ))}
+                    </select>
                   </div>
                 </div>
 
