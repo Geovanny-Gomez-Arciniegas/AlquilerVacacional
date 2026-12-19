@@ -247,6 +247,18 @@ export default function AmenityIcon({
         </svg>
       );
 
+    case 'caja_fuerte':
+      return (
+        <svg {...svgProps}>
+          <rect x="4" y="4.5" width="16" height="14" rx="2" />
+          <rect x="6.5" y="7" width="11" height="9" rx="1" />
+          <circle cx="12.5" cy="11.5" r="2.2" />
+          <path d="M12.5 9.3v1M12.5 12.7v1M10.3 11.5h1M13.7 11.5h1" />
+          <path d="M6.5 9.5v4" />
+          <path d="M6.5 18.5V20M17.5 18.5V20" />
+        </svg>
+      );
+
     // 6. Internet y oficina
     case 'wifi':
       return (

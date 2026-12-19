@@ -172,6 +172,12 @@ export const AMENITIES_CATALOG: AmenityDefinition[] = [
     category: 'seguridad',
     mutuallyExclusiveWith: 'no_camaras_seguridad',
   },
+  {
+    id: 'caja_fuerte',
+    label: 'Caja fuerte',
+    category: 'seguridad',
+    aliases: ['Caja de seguridad'],
+  },
 
   // Internet y oficina
   {
