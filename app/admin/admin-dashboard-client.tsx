@@ -6,8 +6,10 @@ import {
   TrashIcon,
   MagnifyingGlassIcon,
   ShieldCheckIcon,
+  DocumentTextIcon,
+  GlobeAltIcon,
 } from '@heroicons/react/24/outline';
-import { updateProperty, deleteProperty } from '@/app/lib/actions';
+import { updateProperty, deleteProperty, togglePropertyPublish } from '@/app/lib/actions';
 import { HostProperty } from '@/app/host/dashboard-client';
 import { compressAndConvertToWebP } from '@/app/lib/image-optimizer';
 import { ArrowUpTrayIcon } from '@heroicons/react/24/outline';
@@ -303,9 +305,17 @@ export default function AdminDashboardClient({
                 <div>
                   <div className="relative aspect-[4/3] bg-slate-100">
                     <img src={property.image_url} alt={property.title} className="w-full h-full object-cover" />
-                    <span className="absolute top-3 left-3 text-[10px] font-bold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full shadow-sm">
-                      {property.category}
-                    </span>
+                    <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full shadow-sm">
+                        {property.category}
+                      </span>
+                      {property.is_published === false && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-800 bg-amber-100/95 border border-amber-300 px-2.5 py-0.5 rounded-full shadow-sm">
+                          <DocumentTextIcon className="w-3 h-3 shrink-0" />
+                          Borrador
+                        </span>
+                      )}
+                    </div>
                     <span className="absolute bottom-3 left-3 text-[10px] font-bold text-slate-700 bg-white/90 backdrop-blur-sm px-2.5 py-0.5 rounded-full shadow-sm truncate max-w-[80%]">
                       👤 {property.host_name || 'Desconocido'}
                     </span>
@@ -324,6 +334,21 @@ export default function AdminDashboardClient({
                     <div className="text-sm font-extrabold text-slate-800">{formatPrice(property.price_per_night)}</div>
                   </div>
                   <div className="flex gap-2">
+                    {property.is_published === false && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          startTransition(async () => {
+                            await togglePropertyPublish(property.id, true);
+                          })
+                        }
+                        title="Publicar alojamiento"
+                        className="px-2.5 py-2 border border-emerald-500 bg-emerald-500 hover:bg-emerald-600 rounded-lg text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
+                      >
+                        <GlobeAltIcon className="w-3.5 h-3.5" />
+                        <span>Publicar</span>
+                      </button>
+                    )}
                     <button onClick={() => handleOpenEdit(property)} className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors">
                       <PencilSquareIcon className="w-4 h-4" />
                     </button>

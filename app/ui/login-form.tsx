@@ -13,8 +13,11 @@ import {
   SparklesIcon,
   BuildingOffice2Icon,
   UserGroupIcon,
+  LockClosedIcon,
 } from '@heroicons/react/24/outline';
 import { ArrowRightIcon } from '@heroicons/react/20/solid';
+
+const ALLOW_HOST_REGISTRATION = false;
 
 export default function LoginForm() {
   const router = useRouter();
@@ -199,16 +202,45 @@ export default function LoginForm() {
 
                 <button
                   type="button"
-                  onClick={() => setRegisterRole('host')}
-                  className={`p-3 rounded-2xl border text-left flex flex-col gap-1 transition-all ${
-                    registerRole === 'host'
-                      ? 'bg-emerald-50/80 border-emerald-500 text-emerald-950 ring-2 ring-emerald-500/20'
-                      : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100/80'
+                  disabled={!ALLOW_HOST_REGISTRATION}
+                  aria-disabled={!ALLOW_HOST_REGISTRATION}
+                  title={
+                    ALLOW_HOST_REGISTRATION
+                      ? 'Crear cuenta como anfitrión'
+                      : 'Registro de anfitriones temporalmente deshabilitado'
+                  }
+                  onClick={() => {
+                    if (ALLOW_HOST_REGISTRATION) {
+                      setRegisterRole('host');
+                    }
+                  }}
+                  className={`relative p-3 rounded-2xl border text-left flex flex-col gap-1 transition-all ${
+                    !ALLOW_HOST_REGISTRATION
+                      ? 'bg-slate-100/90 border-slate-200 text-slate-400 opacity-70 cursor-not-allowed'
+                      : registerRole === 'host'
+                        ? 'bg-emerald-50/80 border-emerald-500 text-emerald-950 ring-2 ring-emerald-500/20'
+                        : 'bg-slate-50 border-slate-200 text-slate-600 hover:bg-slate-100/80'
                   }`}
                 >
-                  <BuildingOffice2Icon className={`w-5 h-5 ${registerRole === 'host' ? 'text-emerald-600' : 'text-slate-400'}`} />
+                  {!ALLOW_HOST_REGISTRATION && (
+                    <span className="absolute top-2.5 right-2.5 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-slate-200/90 text-slate-600 text-[9px] font-bold uppercase tracking-wide">
+                      <LockClosedIcon className="w-2.5 h-2.5" />
+                      Pausado
+                    </span>
+                  )}
+                  <BuildingOffice2Icon
+                    className={`w-5 h-5 ${
+                      !ALLOW_HOST_REGISTRATION
+                        ? 'text-slate-400'
+                        : registerRole === 'host'
+                          ? 'text-emerald-600'
+                          : 'text-slate-400'
+                    }`}
+                  />
                   <span className="text-xs font-bold">Anfitrión</span>
-                  <span className="text-[10px] text-slate-500">Publicar propiedades</span>
+                  <span className="text-[10px] text-slate-400">
+                    {ALLOW_HOST_REGISTRATION ? 'Publicar propiedades' : 'Temporalmente cerrado'}
+                  </span>
                 </button>
               </div>
             </div>
