@@ -1,6 +1,15 @@
+import type { Metadata } from 'next';
 import LoginForm from '@/app/ui/login-form';
 import Link from 'next/link';
 import { SparklesIcon, ChevronLeftIcon } from '@heroicons/react/24/outline';
+
+export const metadata: Metadata = {
+  title: 'Iniciar sesión',
+  robots: {
+    index: false,
+    follow: true,
+  },
+};
 
 export default function LoginPage() {
   return (
