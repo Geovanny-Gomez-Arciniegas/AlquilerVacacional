@@ -6,16 +6,31 @@ import { CardInicio } from '@/app/ui/inicio/cards';
 import ExplorationMap from '@/app/ui/map/exploration-map';
 import { Squares2X2Icon, MapIcon } from '@heroicons/react/24/outline';
 import { useCurrency } from '@/app/ui/currency-context';
+import Pagination from '@/app/ui/inicio/pagination';
 
 interface PropertyResultsViewProps {
   properties: PropertyWithPrimaryImage[];
   isLoggedIn?: boolean;
+  totalCount?: number;
+  currentPage?: number;
+  totalPages?: number;
+  pageSize?: number;
 }
 
-export default function PropertyResultsView({ properties, isLoggedIn = false }: PropertyResultsViewProps) {
+export default function PropertyResultsView({
+  properties,
+  isLoggedIn = false,
+  totalCount,
+  currentPage = 1,
+  totalPages = 1,
+  pageSize = 12,
+}: PropertyResultsViewProps) {
   const [viewMode, setViewMode] = useState<'grid' | 'map'>('grid');
   const { locale } = useCurrency();
   const isEn = locale === 'en';
+  const effectiveTotal = typeof totalCount === 'number' ? totalCount : properties.length;
+  const startItem = effectiveTotal === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endItem = Math.min(effectiveTotal, startItem + properties.length - 1);
 
   return (
     <div className="space-y-6">
@@ -23,15 +38,35 @@ export default function PropertyResultsView({ properties, isLoggedIn = false }: 
       {/* Barra de estado y alternancia de vista (Lista / Mapa) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
         <div className="text-xs text-slate-500 font-semibold">
-          <span>{isEn ? 'Search results: ' : 'Resultados de la búsqueda: '}</span>
-          <span className="text-slate-900 font-bold">{properties.length}</span>{' '}
-          {isEn
-            ? properties.length === 1
-              ? 'stay found'
-              : 'stays found'
-            : properties.length === 1
-              ? 'alojamiento encontrado'
-              : 'alojamientos encontrados'}
+          {effectiveTotal > 0 && totalPages > 1 ? (
+            <>
+              <span>{isEn ? 'Showing ' : 'Mostrando '}</span>
+              <span className="text-slate-900 font-bold">
+                {startItem}–{endItem}
+              </span>
+              <span>{isEn ? ' of ' : ' de '}</span>
+              <span className="text-slate-900 font-bold">{effectiveTotal}</span>{' '}
+              {isEn
+                ? effectiveTotal === 1
+                  ? 'stay'
+                  : 'stays'
+                : effectiveTotal === 1
+                  ? 'alojamiento'
+                  : 'alojamientos'}
+            </>
+          ) : (
+            <>
+              <span>{isEn ? 'Search results: ' : 'Resultados de la búsqueda: '}</span>
+              <span className="text-slate-900 font-bold">{effectiveTotal}</span>{' '}
+              {isEn
+                ? effectiveTotal === 1
+                  ? 'stay found'
+                  : 'stays found'
+                : effectiveTotal === 1
+                  ? 'alojamiento encontrado'
+                  : 'alojamientos encontrados'}
+            </>
+          )}
         </div>
 
         {/* Botón Flotante / Selector de Vista */}
@@ -67,13 +102,19 @@ export default function PropertyResultsView({ properties, isLoggedIn = false }: 
       {/* Renderizado de Vista elegida */}
       {properties.length > 0 ? (
         viewMode === 'grid' ? (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {properties.map((property) => (
-              <CardInicio key={property.id} property={property} isLoggedIn={isLoggedIn} />
-            ))}
-          </div>
+          <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+              {properties.map((property) => (
+                <CardInicio key={property.id} property={property} isLoggedIn={isLoggedIn} />
+              ))}
+            </div>
+            <Pagination totalPages={totalPages} currentPage={currentPage} />
+          </>
         ) : (
-          <ExplorationMap properties={properties} />
+          <>
+            <ExplorationMap properties={properties} />
+            <Pagination totalPages={totalPages} currentPage={currentPage} />
+          </>
         )
       ) : (
         <div className="bg-white/80 border border-slate-100 rounded-3xl p-12 text-center max-w-md mx-auto space-y-3 shadow-sm">
