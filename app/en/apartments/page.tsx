@@ -4,9 +4,9 @@ import type { HomeSearchParams } from '@/app/ui/pages/home-view';
 import { toAbsoluteUrl } from '@/app/lib/site-url';
 
 export const metadata: Metadata = {
-  title: 'Vacation Apartments in Santa Marta & Rodadero',
+  title: 'Beachfront Apartments in Santa Marta & El Rodadero',
   description:
-    'Book beachfront and modern vacation apartments in Santa Marta, Rodadero, and Colombia.',
+    'Book ocean-view vacation apartments and condos in El Rodadero, Bello Horizonte, Pozos Colorados, and Cartagena with fast WiFi and AC.',
   alternates: {
     canonical: toAbsoluteUrl('/en/apartments'),
     languages: {

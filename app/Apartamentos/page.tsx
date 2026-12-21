@@ -4,9 +4,9 @@ import type { HomeSearchParams } from '@/app/ui/pages/home-view';
 import { toAbsoluteUrl } from '@/app/lib/site-url';
 
 export const metadata: Metadata = {
-  title: 'Apartamentos Vacacionales en Santa Marta y Rodadero',
+  title: 'Apartamentos Vacacionales en Santa Marta y El Rodadero',
   description:
-    'Reserva apartamentos modernos y frente al mar en Santa Marta, Rodadero y destinos de Colombia.',
+    'Alquiler de apartamentos amoblados frente al mar en El Rodadero, Bello Horizonte, Pozos Colorados y Cartagena. Reserva directa al mejor precio.',
   alternates: {
     canonical: toAbsoluteUrl('/Apartamentos'),
     languages: {

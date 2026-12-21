@@ -4,9 +4,9 @@ import type { HomeSearchParams } from '@/app/ui/pages/home-view';
 import { toAbsoluteUrl } from '@/app/lib/site-url';
 
 export const metadata: Metadata = {
-  title: 'Eco Cabins near Tayrona, Minca & Santa Marta',
+  title: 'Eco Cabins near Tayrona Park, Minca & Santa Marta',
   description:
-    'Discover eco-friendly cabins surrounded by nature in Minca, Tayrona, and Santa Marta, Colombia.',
+    'Discover beachfront and mountain eco cabins in Tayrona National Park, Minca, and Taganga. Book direct local stays in Colombia.',
   alternates: {
     canonical: toAbsoluteUrl('/en/cabins'),
     languages: {

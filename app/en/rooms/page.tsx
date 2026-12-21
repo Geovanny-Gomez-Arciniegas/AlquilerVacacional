@@ -4,9 +4,9 @@ import type { HomeSearchParams } from '@/app/ui/pages/home-view';
 import { toAbsoluteUrl } from '@/app/lib/site-url';
 
 export const metadata: Metadata = {
-  title: 'Private Rooms in Santa Marta & Colombia',
+  title: 'Private Rooms in Santa Marta, Tayrona & Minca',
   description:
-    'Cozy private rooms in Santa Marta, Minca, and top Colombian destinations for solo travelers and couples.',
+    'Cozy private rooms with WiFi and AC in Santa Marta Historic Center, Taganga, and Minca. Ideal for solo travelers, couples, and digital nomads.',
   alternates: {
     canonical: toAbsoluteUrl('/en/rooms'),
     languages: {

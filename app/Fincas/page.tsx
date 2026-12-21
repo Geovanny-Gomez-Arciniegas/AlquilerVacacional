@@ -4,9 +4,9 @@ import type { HomeSearchParams } from '@/app/ui/pages/home-view';
 import { toAbsoluteUrl } from '@/app/lib/site-url';
 
 export const metadata: Metadata = {
-  title: 'Fincas Vacacionales en Colombia',
+  title: 'Fincas de Descanso en Santa Marta y Colombia',
   description:
-    'Relájate en fincas privadas rodeadas de naturaleza, piscina y tranquilidad en los mejores destinos.',
+    'Alquiler de fincas vacacionales privadas con piscina, zonas verdes y vista a la montaña para familias y grupos en Santa Marta y Colombia.',
   alternates: {
     canonical: toAbsoluteUrl('/Fincas'),
     languages: {

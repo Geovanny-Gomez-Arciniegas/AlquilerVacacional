@@ -4,9 +4,9 @@ import type { HomeSearchParams } from '@/app/ui/pages/home-view';
 import { toAbsoluteUrl } from '@/app/lib/site-url';
 
 export const metadata: Metadata = {
-  title: 'Cabañas Ecológicas en Minca, Tayrona y Santa Marta',
+  title: 'Cabañas en Santa Marta, Parque Tayrona y Minca',
   description:
-    'Descubre cabañas rústicas y ecológicas rodeadas de naturaleza en Minca, Tayrona y Santa Marta.',
+    'Reserva cabañas ecológicas frente al mar y en la montaña en Taganga, Parque Tayrona y Minca. Alojamiento natural con reserva directa.',
   alternates: {
     canonical: toAbsoluteUrl('/Cabanas'),
     languages: {
