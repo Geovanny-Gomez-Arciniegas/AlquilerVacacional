@@ -11,14 +11,15 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
+import { getLocaleFromPathname } from '@/app/lib/i18n';
 
 export const categoryLinks = [
-  { name: 'Ver Todos', href: '/', icon: Squares2X2Icon },
-  { name: 'Cabañas', href: '/Cabanas', icon: BuildingStorefrontIcon },
-  { name: 'Casas', href: '/Casas', icon: HomeIcon },
-  { name: 'Apartamentos', href: '/Apartamentos', icon: BuildingOfficeIcon },
-  { name: 'Fincas', href: '/Fincas', icon: BuildingLibraryIcon },
-  { name: 'Habitaciones', href: '/Habitaciones', icon: InboxIcon },
+  { name: 'Ver Todos', enName: 'All Stays', href: '/', enHref: '/en', icon: Squares2X2Icon },
+  { name: 'Cabañas', enName: 'Cabins', href: '/Cabanas', enHref: '/en/cabins', icon: BuildingStorefrontIcon },
+  { name: 'Casas', enName: 'Houses', href: '/Casas', enHref: '/en/houses', icon: HomeIcon },
+  { name: 'Apartamentos', enName: 'Apartments', href: '/Apartamentos', enHref: '/en/apartments', icon: BuildingOfficeIcon },
+  { name: 'Fincas', enName: 'Country Estates', href: '/Fincas', enHref: '/en/fincas', icon: BuildingLibraryIcon },
+  { name: 'Habitaciones', enName: 'Private Rooms', href: '/Habitaciones', enHref: '/en/rooms', icon: InboxIcon },
 ];
 
 interface NavLinksProps {
@@ -26,18 +27,22 @@ interface NavLinksProps {
 }
 
 export default function NavLinks({ onSelect }: NavLinksProps) {
-  const pathname = usePathname();
+  const pathname = usePathname() || '/';
+  const locale = getLocaleFromPathname(pathname);
+  const isEn = locale === 'en';
 
   return (
     <>
       {categoryLinks.map((link) => {
         const LinkIcon = link.icon;
-        const isActive = pathname === link.href;
+        const targetHref = isEn ? link.enHref : link.href;
+        const label = isEn ? link.enName : link.name;
+        const isActive = pathname === link.href || pathname === link.enHref;
 
         return (
           <Link
             key={link.name}
-            href={link.href}
+            href={targetHref}
             onClick={onSelect}
             className={clsx(
               "flex items-center gap-3 px-4 py-3 text-sm font-semibold rounded-xl transition-all duration-200 ease-in-out whitespace-nowrap",
@@ -51,7 +56,7 @@ export default function NavLinks({ onSelect }: NavLinksProps) {
               "text-emerald-600 dark:text-emerald-400": isActive,
               "text-slate-400 group-hover:text-emerald-500": !isActive
             })} />
-            <span>{link.name}</span>
+            <span>{label}</span>
           </Link>
         );
       })}

@@ -9,6 +9,8 @@ import {
   normalizeAmenityList,
 } from '@/app/lib/amenities';
 import AmenityIcon from './amenity-icon';
+import { useCurrency } from '@/app/ui/currency-context';
+import { AMENITY_CATEGORY_EN_TITLES, AMENITY_EN_LABELS } from '@/app/lib/i18n';
 
 interface PropertyAmenitiesProps {
   amenities: string[];
@@ -25,17 +27,39 @@ function normalizeSearch(text: string): string {
 export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps) {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
+
+  const getLocalizedItem = (item: { id: string; label: string; subtitle?: string; isNotIncluded?: boolean }) => {
+    if (!isEn) return item;
+    const enItem = AMENITY_EN_LABELS[item.id];
+    if (!enItem) return item;
+    return {
+      ...item,
+      label: enItem.label,
+      subtitle: enItem.subtitle ?? item.subtitle,
+    };
+  };
 
   const normalized = useMemo(() => normalizeAmenityList(amenities), [amenities]);
 
   const featuredPreview = useMemo(
-    () => getFeaturedAmenitiesForPreview(normalized, 10),
-    [normalized]
+    () => getFeaturedAmenitiesForPreview(normalized, 10).map(getLocalizedItem),
+    [normalized, isEn]
   );
 
   const groupedSections = useMemo(
-    () => groupPropertyAmenities(normalized),
-    [normalized]
+    () =>
+      groupPropertyAmenities(normalized).map((section) => ({
+        category: {
+          ...section.category,
+          title: isEn
+            ? AMENITY_CATEGORY_EN_TITLES[section.category.id] || section.category.title
+            : section.category.title,
+        },
+        items: section.items.map(getLocalizedItem),
+      })),
+    [normalized, isEn]
   );
 
   const includedCount = useMemo(
@@ -93,9 +117,13 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
   if (normalized.length === 0) {
     return (
       <div className="space-y-3 pb-6 border-b border-slate-100">
-        <h3 className="text-xl font-bold text-slate-900">Lo que este lugar ofrece</h3>
+        <h3 className="text-xl font-bold text-slate-900">
+          {isEn ? 'What this place offers' : 'Lo que este lugar ofrece'}
+        </h3>
         <p className="text-sm text-slate-500">
-          El anfitrión aún no ha especificado las comodidades de este alojamiento.
+          {isEn
+            ? 'The host has not specified the amenities for this property yet.'
+            : 'El anfitrión aún no ha especificado las comodidades de este alojamiento.'}
         </p>
       </div>
     );
@@ -104,7 +132,7 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
   return (
     <div className="space-y-5 pb-8 border-b border-slate-100">
       <h3 className="text-xl font-bold text-slate-900 tracking-tight">
-        Lo que este lugar ofrece
+        {isEn ? 'What this place offers' : 'Lo que este lugar ofrece'}
       </h3>
 
       {/* Vista previa de 2 columnas (hasta 10 servicios destacados, estilo limpio con íconos) */}
@@ -150,11 +178,17 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
           }}
           className="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200/80 text-sm font-bold text-slate-900 transition-colors"
         >
-          {includedCount === 1
-            ? 'Mostrar 1 servicio'
-            : includedCount > 1
-              ? `Mostrar los ${includedCount} servicios`
-              : 'Ver detalles de servicios'}
+          {isEn
+            ? includedCount === 1
+              ? 'Show 1 amenity'
+              : includedCount > 1
+                ? `Show all ${includedCount} amenities`
+                : 'View amenity details'
+            : includedCount === 1
+              ? 'Mostrar 1 servicio'
+              : includedCount > 1
+                ? `Mostrar los ${includedCount} servicios`
+                : 'Ver detalles de servicios'}
         </button>
       </div>
 
@@ -178,7 +212,7 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
                   id="property-amenities-modal-title"
                   className="text-2xl font-extrabold text-slate-900 tracking-tight"
                 >
-                  Lo que este lugar ofrece
+                  {isEn ? 'What this place offers' : 'Lo que este lugar ofrece'}
                 </h2>
                 <button
                   type="button"
@@ -197,7 +231,7 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Busca comodidades"
+                  placeholder={isEn ? 'Search amenities' : 'Busca comodidades'}
                   className="w-full pl-11 pr-10 py-3 bg-white border border-slate-300 rounded-full text-sm text-slate-800 placeholder:text-slate-500 focus:outline-none focus:border-slate-900 transition-colors"
                 />
                 {searchQuery && (
@@ -257,14 +291,16 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
               ) : (
                 <div className="py-12 text-center space-y-2">
                   <p className="text-sm font-semibold text-slate-700">
-                    No encontramos ninguna comodidad que coincida con &ldquo;{searchQuery}&rdquo;.
+                    {isEn
+                      ? `No amenities matched "${searchQuery}".`
+                      : `No encontramos ninguna comodidad que coincida con "${searchQuery}".`}
                   </p>
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     className="text-xs font-bold text-emerald-600 hover:underline"
                   >
-                    Ver todos los servicios
+                    {isEn ? 'Show all amenities' : 'Ver todos los servicios'}
                   </button>
                 </div>
               )}

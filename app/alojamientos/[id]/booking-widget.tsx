@@ -22,6 +22,7 @@ import {
   SparklesIcon,
   TagIcon,
 } from '@heroicons/react/24/outline';
+import { useCurrency } from '@/app/ui/currency-context';
 
 interface BookingWidgetProps {
   propertyId: string;
@@ -53,6 +54,8 @@ export default function BookingWidget({
   const [bookingSuccess, setBookingSuccess] = useState(false);
   const [confirmedTotal, setConfirmedTotal] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
+  const { locale, currency, formatPrice, formatReference } = useCurrency();
+  const isEn = locale === 'en';
 
   const pricingConfig: PropertyPricingInput = useMemo(
     () => ({
@@ -85,13 +88,7 @@ export default function BookingWidget({
     );
   }, [startDate, quote.nights, quote.subtotal, quote.isAvailable, todayStr, pricingConfig]);
 
-  const formatPrice = (val: number) =>
-    new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(val);
+  const formatDisplayPrice = formatPrice;
 
   const handleRangeChange = (newStart: string, newEnd: string) => {
     setErrorMsg('');
@@ -205,19 +202,30 @@ export default function BookingWidget({
                 </span>
               )}
               <span className="text-2xl font-black text-slate-800">
-                {formatPrice(displayNightlyPrice)}
+                {formatDisplayPrice(displayNightlyPrice)}
               </span>
-              <span className="text-slate-500 text-xs font-medium">/ noche prom.</span>
+              <span className="text-slate-500 text-xs font-medium">
+                {isEn ? '/ avg. night' : '/ noche prom.'}
+              </span>
             </div>
+            {formatReference(displayNightlyPrice) && (
+              <p className="text-[11px] text-slate-400 font-medium mt-0.5">
+                Ref: {formatReference(displayNightlyPrice)}
+              </p>
+            )}
             <p className="text-[11px] text-emerald-700 font-semibold mt-0.5 flex items-center gap-1">
               <SparklesIcon className="w-3.5 h-3.5" />
-              <span>Mejor tarifa directa garantizada en EcoBooking</span>
+              <span>
+                {isEn
+                  ? 'Best direct rate guaranteed on EcoBooking'
+                  : 'Mejor tarifa directa garantizada en EcoBooking'}
+              </span>
             </p>
           </div>
           {hasDiscount && (
             <span className="inline-flex items-center gap-1 bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-extrabold px-2.5 py-1 rounded-full shrink-0">
               <TagIcon className="w-3 h-3" />
-              Ahorro
+              {isEn ? 'Savings' : 'Ahorro'}
             </span>
           )}
         </div>
@@ -386,8 +394,15 @@ export default function BookingWidget({
               )}
 
               <div className="flex justify-between text-sm font-black text-slate-900 pt-2.5 border-t border-slate-200">
-                <span>Total a pagar</span>
-                <span className="text-emerald-600">{formatPrice(quote.totalPrice)}</span>
+                <span>{isEn ? 'Total' : 'Total a pagar'}</span>
+                <div className="text-right">
+                  <span className="text-emerald-600 block">{formatDisplayPrice(quote.totalPrice)}</span>
+                  {currency !== 'COP' && (
+                    <span className="text-[10px] font-semibold text-slate-400 block">
+                      ({formatReference(quote.totalPrice)} · {isEn ? 'approx. FX' : 'tasa ref.'})
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
           ) : (
@@ -404,17 +419,19 @@ export default function BookingWidget({
             {isSubmitting ? (
               <>
                 <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                <span>Confirmando...</span>
+                <span>{isEn ? 'Confirming...' : 'Confirmando...'}</span>
               </>
             ) : isLoggedIn ? (
-              <span>Reservar ahora</span>
+              <span>{isEn ? 'Book now' : 'Reservar ahora'}</span>
             ) : (
-              <span>Iniciar sesión para reservar</span>
+              <span>{isEn ? 'Sign in to book' : 'Iniciar sesión para reservar'}</span>
             )}
           </button>
 
           <div className="text-center text-slate-400 text-[11px]">
-            Sin cargos ocultos · Cancelación flexible garantizada.
+            {isEn
+              ? 'No hidden fees · Flexible cancellation guaranteed.'
+              : 'Sin cargos ocultos · Cancelación flexible garantizada.'}
           </div>
         </div>
       </form>

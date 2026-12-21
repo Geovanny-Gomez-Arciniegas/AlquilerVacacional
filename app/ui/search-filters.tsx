@@ -18,11 +18,15 @@ import {
   normalizeAmenityList,
 } from '@/app/lib/amenities';
 import AmenityIcon from '@/app/ui/amenities/amenity-icon';
+import { useCurrency } from '@/app/ui/currency-context';
+import { AMENITY_EN_LABELS } from '@/app/lib/i18n';
 
 export default function SearchFilters() {
   const searchParams = useSearchParams();
   const pathname = usePathname();
   const { replace } = useRouter();
+  const { locale, formatPrice: formatCurrencyPrice } = useCurrency();
+  const isEn = locale === 'en';
 
   // Estados de filtros
   const [isFilterModalOpen, setIsFilterModalOpen] = useState(false);
@@ -126,14 +130,7 @@ export default function SearchFilters() {
     }
   };
 
-  const formatPrice = (val: number) => {
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(val);
-  };
+  const formatPrice = formatCurrencyPrice;
 
   return (
     <div className="space-y-4">
@@ -148,7 +145,11 @@ export default function SearchFilters() {
             type="text"
             value={query}
             onChange={(e) => handleQueryChange(e.target.value)}
-            placeholder="¿A dónde quieres ir? (Santa Marta, Rodadero, Minca)..."
+            placeholder={
+              isEn
+                ? 'Where are you going? (Santa Marta, Rodadero, Minca)...'
+                : '¿A dónde quieres ir? (Santa Marta, Rodadero, Minca)...'
+            }
             className="w-full pl-11 pr-4 py-2.5 bg-slate-50 hover:bg-slate-100/70 focus:bg-white border border-slate-100 focus:border-emerald-500 rounded-2xl text-xs font-semibold text-slate-800 focus:outline-none transition-all placeholder:text-slate-400"
           />
         </div>
@@ -185,7 +186,14 @@ export default function SearchFilters() {
               >
                 {[1, 2, 3, 4, 5, 6, 8, 10].map((num) => (
                   <option key={num} value={num}>
-                    {num} {num === 1 ? 'huésped' : 'huéspedes'}
+                    {num}{' '}
+                    {isEn
+                      ? num === 1
+                        ? 'guest'
+                        : 'guests'
+                      : num === 1
+                        ? 'huésped'
+                        : 'huéspedes'}
                   </option>
                 ))}
               </select>
@@ -199,7 +207,7 @@ export default function SearchFilters() {
             className="flex items-center gap-2 px-4 py-2.5 bg-slate-900 hover:bg-slate-800 text-white rounded-2xl text-xs font-bold transition-all shadow-md shrink-0 relative w-full md:w-auto"
           >
             <AdjustmentsHorizontalIcon className="w-4 h-4 text-emerald-400" />
-            <span>Filtros</span>
+            <span>{isEn ? 'Filters' : 'Filtros'}</span>
             {activeFiltersCount > 0 && (
               <span className="bg-emerald-500 text-white text-[10px] font-black w-5 h-5 rounded-full flex items-center justify-center -mr-1 shadow-sm">
                 {activeFiltersCount}
@@ -258,7 +266,7 @@ export default function SearchFilters() {
             <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100">
               <h3 className="text-lg font-black text-slate-900 flex items-center gap-2">
                 <FunnelIcon className="w-5 h-5 text-emerald-500" />
-                <span>Filtros Avanzados</span>
+                <span>{isEn ? 'Advanced Filters' : 'Filtros Avanzados'}</span>
               </h3>
               <button
                 onClick={() => setIsFilterModalOpen(false)}
@@ -343,7 +351,9 @@ export default function SearchFilters() {
                 <div className="grid grid-cols-2 gap-2.5">
                   {FILTER_FEATURED_AMENITY_IDS.map((amenityId) => {
                     const isSelected = selectedAmenities.includes(amenityId);
-                    const label = getAmenityLabel(amenityId);
+                    const label = isEn
+                      ? AMENITY_EN_LABELS[amenityId]?.label || getAmenityLabel(amenityId)
+                      : getAmenityLabel(amenityId);
                     return (
                       <button
                         key={amenityId}
@@ -387,7 +397,7 @@ export default function SearchFilters() {
                 onClick={handleApplyModalFilters}
                 className="px-6 py-3 bg-emerald-500 hover:bg-emerald-600 text-white font-bold text-xs rounded-2xl shadow-md transition-all"
               >
-                Aplicar Filtros
+                {isEn ? 'Apply Filters' : 'Aplicar Filtros'}
               </button>
             </div>
 
