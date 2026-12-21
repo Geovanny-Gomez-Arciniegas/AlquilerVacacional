@@ -1,5 +1,9 @@
 import { Suspense } from 'react';
-import { fetchFilteredProperties } from '@/app/lib/data';
+import {
+  fetchFilteredProperties,
+  fetchPropertiesPagination,
+  ITEMS_PER_PAGE,
+} from '@/app/lib/data';
 import SearchFilters from '@/app/ui/search-filters';
 import PropertyResultsView from '@/app/ui/inicio/property-results-view';
 import { PropertyFilters } from '@/app/lib/definitions';
@@ -22,10 +26,11 @@ async function CategoryPageContent({
 }) {
   const session = await auth();
   const isLoggedIn = !!session?.user;
-  const properties = await fetchFilteredProperties(
-    { ...filters, category: categoryQuery },
-    currentPage
-  );
+  const categoryFilters = { ...filters, category: categoryQuery };
+  const [properties, pagination] = await Promise.all([
+    fetchFilteredProperties(categoryFilters, currentPage),
+    fetchPropertiesPagination(categoryFilters),
+  ]);
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
@@ -36,7 +41,14 @@ async function CategoryPageContent({
 
       <SearchFilters />
 
-      <PropertyResultsView properties={properties} isLoggedIn={isLoggedIn} />
+      <PropertyResultsView
+        properties={properties}
+        isLoggedIn={isLoggedIn}
+        totalCount={pagination.totalCount}
+        currentPage={currentPage}
+        totalPages={pagination.totalPages}
+        pageSize={ITEMS_PER_PAGE}
+      />
     </div>
   );
 }
@@ -59,7 +71,7 @@ export default async function CategoryView({
   locale: Locale;
 }) {
   const resolvedSearchParams = (await searchParams) || {};
-  const currentPage = Number(resolvedSearchParams.page) || 1;
+  const currentPage = Math.max(1, Number(resolvedSearchParams.page) || 1);
   const isEn = locale === 'en';
 
   const filters: PropertyFilters = {

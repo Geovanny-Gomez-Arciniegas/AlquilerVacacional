@@ -19,7 +19,21 @@ import { ensureDynamicPricingSchema } from './pricing-schema';
 import { normalizeAmenityId } from './amenities';
 import { unstable_noStore as noStore } from 'next/cache';
 
-const ITEMS_PER_PAGE = 6;
+export const ITEMS_PER_PAGE = 12;
+
+function matchesNormalizedAmenities(
+  propAmenities: string[] | null | undefined,
+  requestedAmenities: string[]
+): boolean {
+  if (requestedAmenities.length === 0) return true;
+  if (!propAmenities || propAmenities.length === 0) return false;
+  const normalizedRequested = requestedAmenities
+    .map((a) => normalizeAmenityId(a))
+    .filter(Boolean);
+  if (normalizedRequested.length === 0) return true;
+  const propAmenitySet = new Set(propAmenities.map((a) => normalizeAmenityId(a)));
+  return normalizedRequested.every((a) => propAmenitySet.has(a));
+}
 
 function isTransientDbError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
@@ -91,8 +105,12 @@ export async function fetchFilteredProperties(
     query = queryOrFilters || '';
   }
 
-  const offset = (currentPage - 1) * ITEMS_PER_PAGE;
+  const safePage = Math.max(1, Math.floor(Number(currentPage) || 1));
+  const offset = (safePage - 1) * ITEMS_PER_PAGE;
   const hasDateFilter = Boolean(startDate && endDate);
+  const hasAmenitiesFilter = amenities.length > 0;
+  const sqlLimit = hasAmenitiesFilter ? 1000 : ITEMS_PER_PAGE;
+  const sqlOffset = hasAmenitiesFilter ? 0 : offset;
 
   try {
     const data = await withDbRetry(async () => {
@@ -162,7 +180,7 @@ export async function fetchFilteredProperties(
                 AND e.end_date > ${startDate}::date
             )
           ORDER BY p.created_at DESC
-          LIMIT ${ITEMS_PER_PAGE} OFFSET ${offset}
+          LIMIT ${sqlLimit} OFFSET ${sqlOffset}
         `;
       }
 
@@ -198,22 +216,16 @@ export async function fetchFilteredProperties(
           (p.bedrooms >= ${bedrooms}) AND
           (p.bathrooms >= ${bathrooms})
         ORDER BY p.created_at DESC
-        LIMIT ${ITEMS_PER_PAGE} OFFSET ${offset}
+        LIMIT ${sqlLimit} OFFSET ${sqlOffset}
       `;
     });
 
     let rows = data.rows;
 
     // Filtrar por comodidades (amenities) normalizando IDs y nombres heredados
-    if (amenities.length > 0) {
-      const normalizedRequested = amenities
-        .map((a) => normalizeAmenityId(a))
-        .filter(Boolean);
-      rows = rows.filter((prop) => {
-        if (!prop.amenities || prop.amenities.length === 0) return false;
-        const propAmenitySet = new Set(prop.amenities.map((a) => normalizeAmenityId(a)));
-        return normalizedRequested.every((a) => propAmenitySet.has(a));
-      });
+    if (hasAmenitiesFilter) {
+      rows = rows.filter((prop) => matchesNormalizedAmenities(prop.amenities, amenities));
+      rows = rows.slice(offset, offset + ITEMS_PER_PAGE);
     }
 
     return rows;
@@ -223,10 +235,10 @@ export async function fetchFilteredProperties(
   }
 }
 
-export async function fetchPropertiesPages(
+export async function fetchPropertiesPagination(
   queryOrFilters: string | PropertyFilters,
   categoryParam?: string
-) {
+): Promise<{ totalCount: number; totalPages: number }> {
   noStore();
 
   let query = '';
@@ -236,6 +248,7 @@ export async function fetchPropertiesPages(
   let guests = 0;
   let bedrooms = 0;
   let bathrooms = 0;
+  let amenities: string[] = [];
   let startDate = '';
   let endDate = '';
 
@@ -247,6 +260,7 @@ export async function fetchPropertiesPages(
     guests = queryOrFilters.guests || 0;
     bedrooms = queryOrFilters.bedrooms || 0;
     bathrooms = queryOrFilters.bathrooms || 0;
+    amenities = queryOrFilters.amenities || [];
     startDate = queryOrFilters.startDate || '';
     endDate = queryOrFilters.endDate || '';
   } else {
@@ -254,78 +268,155 @@ export async function fetchPropertiesPages(
   }
 
   const hasDateFilter = Boolean(startDate && endDate);
+  const hasAmenitiesFilter = amenities.length > 0;
 
   try {
     await withDbRetry(() => ensureDynamicPricingSchema());
-    let count;
-    if (hasDateFilter) {
-      count = await sql`
-        SELECT COUNT(*)
-        FROM properties p
-        WHERE
-          COALESCE(p.is_published, true) = true AND
-          (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
-          (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
-          (p.price_per_night >= ${minPrice}) AND
-          (p.price_per_night <= ${maxPrice}) AND
-          (p.max_guests >= ${guests}) AND
-          (p.bedrooms >= ${bedrooms}) AND
-          (p.bathrooms >= ${bathrooms}) AND
-          NOT EXISTS (
-            SELECT 1 FROM bookings b
-            LEFT JOIN properties bp ON bp.id = b.property_id
-            WHERE b.status != 'cancelled'
-              AND b.start_date < ${endDate}::date
-              AND b.end_date > ${startDate}::date
-              AND (
-                b.property_id = p.id
-                OR (
-                  p.inventory_unit_id IS NOT NULL
-                  AND (b.inventory_unit_id = p.inventory_unit_id OR bp.inventory_unit_id = p.inventory_unit_id)
-                )
+
+    let totalCount = 0;
+
+    if (hasAmenitiesFilter) {
+      const result = hasDateFilter
+        ? await sql<{ amenities: string[] | null }>`
+            SELECT p.amenities
+            FROM properties p
+            WHERE
+              COALESCE(p.is_published, true) = true AND
+              (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
+              (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
+              (p.price_per_night >= ${minPrice}) AND
+              (p.price_per_night <= ${maxPrice}) AND
+              (p.max_guests >= ${guests}) AND
+              (p.bedrooms >= ${bedrooms}) AND
+              (p.bathrooms >= ${bathrooms}) AND
+              NOT EXISTS (
+                SELECT 1 FROM bookings b
+                LEFT JOIN properties bp ON bp.id = b.property_id
+                WHERE b.status != 'cancelled'
+                  AND b.start_date < ${endDate}::date
+                  AND b.end_date > ${startDate}::date
+                  AND (
+                    b.property_id = p.id
+                    OR (
+                      p.inventory_unit_id IS NOT NULL
+                      AND (b.inventory_unit_id = p.inventory_unit_id OR bp.inventory_unit_id = p.inventory_unit_id)
+                    )
+                  )
+              ) AND
+              NOT EXISTS (
+                SELECT 1 FROM property_calendar_days c
+                LEFT JOIN properties cp ON cp.id = c.property_id
+                WHERE c.status IN ('blocked', 'hold')
+                  AND c.calendar_date >= ${startDate}::date
+                  AND c.calendar_date < ${endDate}::date
+                  AND (
+                    c.property_id = p.id
+                    OR (p.inventory_unit_id IS NOT NULL AND cp.inventory_unit_id = p.inventory_unit_id)
+                  )
+              ) AND
+              NOT EXISTS (
+                SELECT 1 FROM external_calendar_events e
+                WHERE p.inventory_unit_id IS NOT NULL
+                  AND e.inventory_unit_id = p.inventory_unit_id
+                  AND e.start_date < ${endDate}::date
+                  AND e.end_date > ${startDate}::date
               )
-          ) AND
-          NOT EXISTS (
-            SELECT 1 FROM property_calendar_days c
-            LEFT JOIN properties cp ON cp.id = c.property_id
-            WHERE c.status IN ('blocked', 'hold')
-              AND c.calendar_date >= ${startDate}::date
-              AND c.calendar_date < ${endDate}::date
-              AND (
-                c.property_id = p.id
-                OR (p.inventory_unit_id IS NOT NULL AND cp.inventory_unit_id = p.inventory_unit_id)
-              )
-          ) AND
-          NOT EXISTS (
-            SELECT 1 FROM external_calendar_events e
-            WHERE p.inventory_unit_id IS NOT NULL
-              AND e.inventory_unit_id = p.inventory_unit_id
-              AND e.start_date < ${endDate}::date
-              AND e.end_date > ${startDate}::date
-          )
-      `;
+          `
+        : await sql<{ amenities: string[] | null }>`
+            SELECT p.amenities
+            FROM properties p
+            WHERE
+              COALESCE(p.is_published, true) = true AND
+              (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
+              (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
+              (p.price_per_night >= ${minPrice}) AND
+              (p.price_per_night <= ${maxPrice}) AND
+              (p.max_guests >= ${guests}) AND
+              (p.bedrooms >= ${bedrooms}) AND
+              (p.bathrooms >= ${bathrooms})
+          `;
+
+      totalCount = result.rows.filter((row) =>
+        matchesNormalizedAmenities(row.amenities, amenities)
+      ).length;
     } else {
-      count = await sql`
-        SELECT COUNT(*)
-        FROM properties p
-        WHERE
-          COALESCE(p.is_published, true) = true AND
-          (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
-          (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
-          (p.price_per_night >= ${minPrice}) AND
-          (p.price_per_night <= ${maxPrice}) AND
-          (p.max_guests >= ${guests}) AND
-          (p.bedrooms >= ${bedrooms}) AND
-          (p.bathrooms >= ${bathrooms})
-      `;
+      const count = hasDateFilter
+        ? await sql`
+            SELECT COUNT(*)
+            FROM properties p
+            WHERE
+              COALESCE(p.is_published, true) = true AND
+              (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
+              (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
+              (p.price_per_night >= ${minPrice}) AND
+              (p.price_per_night <= ${maxPrice}) AND
+              (p.max_guests >= ${guests}) AND
+              (p.bedrooms >= ${bedrooms}) AND
+              (p.bathrooms >= ${bathrooms}) AND
+              NOT EXISTS (
+                SELECT 1 FROM bookings b
+                LEFT JOIN properties bp ON bp.id = b.property_id
+                WHERE b.status != 'cancelled'
+                  AND b.start_date < ${endDate}::date
+                  AND b.end_date > ${startDate}::date
+                  AND (
+                    b.property_id = p.id
+                    OR (
+                      p.inventory_unit_id IS NOT NULL
+                      AND (b.inventory_unit_id = p.inventory_unit_id OR bp.inventory_unit_id = p.inventory_unit_id)
+                    )
+                  )
+              ) AND
+              NOT EXISTS (
+                SELECT 1 FROM property_calendar_days c
+                LEFT JOIN properties cp ON cp.id = c.property_id
+                WHERE c.status IN ('blocked', 'hold')
+                  AND c.calendar_date >= ${startDate}::date
+                  AND c.calendar_date < ${endDate}::date
+                  AND (
+                    c.property_id = p.id
+                    OR (p.inventory_unit_id IS NOT NULL AND cp.inventory_unit_id = p.inventory_unit_id)
+                  )
+              ) AND
+              NOT EXISTS (
+                SELECT 1 FROM external_calendar_events e
+                WHERE p.inventory_unit_id IS NOT NULL
+                  AND e.inventory_unit_id = p.inventory_unit_id
+                  AND e.start_date < ${endDate}::date
+                  AND e.end_date > ${startDate}::date
+              )
+          `
+        : await sql`
+            SELECT COUNT(*)
+            FROM properties p
+            WHERE
+              COALESCE(p.is_published, true) = true AND
+              (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
+              (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
+              (p.price_per_night >= ${minPrice}) AND
+              (p.price_per_night <= ${maxPrice}) AND
+              (p.max_guests >= ${guests}) AND
+              (p.bedrooms >= ${bedrooms}) AND
+              (p.bathrooms >= ${bathrooms})
+          `;
+
+      totalCount = Number(count.rows[0]?.count || 0);
     }
 
-    const totalPages = Math.ceil(Number(count.rows[0].count) / ITEMS_PER_PAGE);
-    return totalPages;
+    const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
+    return { totalCount, totalPages };
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to fetch total number of properties.');
   }
+}
+
+export async function fetchPropertiesPages(
+  queryOrFilters: string | PropertyFilters,
+  categoryParam?: string
+) {
+  const { totalPages } = await fetchPropertiesPagination(queryOrFilters, categoryParam);
+  return totalPages;
 }
 
 

@@ -1,5 +1,9 @@
 import { Suspense } from 'react';
-import { fetchFilteredProperties } from '@/app/lib/data';
+import {
+  fetchFilteredProperties,
+  fetchPropertiesPagination,
+  ITEMS_PER_PAGE,
+} from '@/app/lib/data';
 import SearchFilters from '@/app/ui/search-filters';
 import PropertyResultsView from '@/app/ui/inicio/property-results-view';
 import { PropertyFilters } from '@/app/lib/definitions';
@@ -21,10 +25,18 @@ async function HomePageContent({
   const isEn = locale === 'en';
 
   let properties: any[] = [];
+  let totalCount = 0;
+  let totalPages = 1;
   let hasError = false;
 
   try {
-    properties = await fetchFilteredProperties(filters, currentPage);
+    const [fetchedProperties, pagination] = await Promise.all([
+      fetchFilteredProperties(filters, currentPage),
+      fetchPropertiesPagination(filters),
+    ]);
+    properties = fetchedProperties;
+    totalCount = pagination.totalCount;
+    totalPages = pagination.totalPages;
   } catch {
     hasError = true;
   }
@@ -72,7 +84,14 @@ async function HomePageContent({
           </p>
         </div>
       ) : (
-        <PropertyResultsView properties={properties} isLoggedIn={isLoggedIn} />
+        <PropertyResultsView
+          properties={properties}
+          isLoggedIn={isLoggedIn}
+          totalCount={totalCount}
+          currentPage={currentPage}
+          totalPages={totalPages}
+          pageSize={ITEMS_PER_PAGE}
+        />
       )}
     </div>
   );
@@ -99,7 +118,7 @@ export default async function HomeView({
   locale: Locale;
 }) {
   const resolvedSearchParams = (await searchParams) || {};
-  const currentPage = Number(resolvedSearchParams.page) || 1;
+  const currentPage = Math.max(1, Number(resolvedSearchParams.page) || 1);
 
   const filters: PropertyFilters = {
     query: resolvedSearchParams.query || '',
