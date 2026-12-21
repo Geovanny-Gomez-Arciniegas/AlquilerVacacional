@@ -2,8 +2,13 @@
 
 import { sql } from '@vercel/postgres';
 import { revalidatePath } from 'next/cache';
+import { after } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { signIn, signOut, auth } from '@/auth';
+import {
+  notifyPropertyIndexNow,
+  submitAllSiteUrlsToIndexNow,
+} from './indexnow';
 import { fetchPropertyPricingBundle } from './data';
 import { calculateStayQuote } from './pricing-engine';
 import { ensureDynamicPricingSchema } from './pricing-schema';
@@ -217,6 +222,12 @@ export async function createProperty(formData: FormData, hostId: string) {
     }
 
     await revalidatePropertyAndSiblings(propertyId, resolvedUnitId);
+
+    if (isPublished) {
+      after(async () => {
+        await notifyPropertyIndexNow(String(propertyId));
+      });
+    }
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to create property.');
@@ -378,6 +389,10 @@ export async function updateProperty(id: string, formData: FormData) {
     if (previousUnitId && previousUnitId !== nextUnitId) {
       await revalidatePropertyAndSiblings(id, previousUnitId);
     }
+
+    after(async () => {
+      await notifyPropertyIndexNow(id);
+    });
   } catch (error: any) {
     console.error('Database Error:', error);
     throw new Error(error?.message || 'Failed to update property.');
@@ -396,7 +411,22 @@ export async function togglePropertyPublish(propertyId: string, isPublished: boo
   `;
 
   await revalidatePropertyAndSiblings(propertyId);
+
+  after(async () => {
+    await notifyPropertyIndexNow(propertyId);
+  });
+
   return { success: true, isPublished };
+}
+
+export async function triggerIndexNowSync() {
+  const session = await auth();
+  const role = (session?.user as any)?.role;
+  if (!session?.user || role !== 'admin') {
+    throw new Error('Solo los administradores pueden sincronizar IndexNow.');
+  }
+
+  return submitAllSiteUrlsToIndexNow();
 }
 
 export async function deleteProperty(id: string) {
@@ -413,6 +443,10 @@ export async function deleteProperty(id: string) {
     revalidatePath('/host');
     revalidatePath('/admin');
     revalidatePath('/');
+
+    after(async () => {
+      await notifyPropertyIndexNow(id);
+    });
   } catch (error) {
     console.error('Database Error:', error);
     throw new Error('Failed to delete property.');
