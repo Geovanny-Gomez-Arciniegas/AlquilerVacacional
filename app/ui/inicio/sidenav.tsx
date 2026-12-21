@@ -17,6 +17,7 @@ import {
 } from '@heroicons/react/24/outline';
 import UserAvatar from '@/app/ui/inicio/UserAvatar';
 import { logoutUser } from '@/app/lib/actions';
+import { getLocaleFromPathname } from '@/app/lib/i18n';
 
 interface SideNavProps {
   user?: {
@@ -28,11 +29,20 @@ interface SideNavProps {
 
 export default function SideNav({ user }: SideNavProps) {
   const isLoggedIn = !!user;
-  const pathname = usePathname();
+  const pathname = usePathname() || '/';
+  const isEn = getLocaleFromPathname(pathname) === 'en';
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
 
-  const activeCategory =
-    categoryLinks.find((link) => link.href === pathname)?.name || 'Todas';
+  const matchedLink = categoryLinks.find(
+    (link) => link.href === pathname || link.enHref === pathname
+  );
+  const activeCategory = matchedLink
+    ? isEn
+      ? matchedLink.enName
+      : matchedLink.name
+    : isEn
+      ? 'All'
+      : 'Todas';
 
   // Formato y estilos para el badge de rol
   const getRoleBadge = (role?: string | null) => {
@@ -75,7 +85,7 @@ export default function SideNav({ user }: SideNavProps) {
           <div className="flex items-center gap-2 min-w-0">
             <Squares2X2Icon className="w-5 h-5 text-emerald-500 shrink-0" />
             <span className="text-sm font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wider">
-              Categorías
+              {isEn ? 'Categories' : 'Categorías'}
             </span>
             <span className="text-xs font-semibold text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-900/40 border border-emerald-200/70 dark:border-emerald-700/50 px-2 py-0.5 rounded-full truncate">
               {activeCategory}
@@ -92,7 +102,7 @@ export default function SideNav({ user }: SideNavProps) {
         <div className="hidden md:flex items-center gap-2 mb-3 pb-2 border-b border-slate-100 dark:border-slate-700">
           <Squares2X2Icon className="w-5 h-5 text-emerald-500" />
           <h2 className="text-sm font-bold text-slate-800 dark:text-slate-100 uppercase tracking-wider">
-            Categorías
+            {isEn ? 'Categories' : 'Categorías'}
           </h2>
         </div>
 

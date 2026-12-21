@@ -1,95 +1,36 @@
-import { Suspense } from 'react';
-import { CardInicio } from '@/app/ui/inicio/cards';
-import { fetchFilteredProperties } from '@/app/lib/data';
-import SearchFilters from '@/app/ui/search-filters';
-import { PropertyFilters } from '@/app/lib/definitions';
+import type { Metadata } from 'next';
+import CategoryView from '@/app/ui/pages/category-view';
+import type { HomeSearchParams } from '@/app/ui/pages/home-view';
+import { toAbsoluteUrl } from '@/app/lib/site-url';
 
-async function FincasPageContent({
-  filters,
-  currentPage,
-}: {
-  filters: PropertyFilters;
-  currentPage: number;
-}) {
-  const properties = await fetchFilteredProperties({ ...filters, category: 'Finca' }, currentPage);
+export const metadata: Metadata = {
+  title: 'Fincas Vacacionales en Colombia',
+  description:
+    'Relájate en fincas privadas rodeadas de naturaleza, piscina y tranquilidad en los mejores destinos.',
+  alternates: {
+    canonical: toAbsoluteUrl('/Fincas'),
+    languages: {
+      'es-CO': toAbsoluteUrl('/Fincas'),
+      'en-US': toAbsoluteUrl('/en/fincas'),
+      'x-default': toAbsoluteUrl('/Fincas'),
+    },
+  },
+};
 
-  return (
-    <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="border-b border-slate-100 pb-4">
-        <h1 className="text-2xl font-black text-slate-800 tracking-tight">Fincas Campestres</h1>
-        <p className="text-xs text-slate-500 mt-1">Propiedades rurales con amplias zonas verdes, piscinas y vistas a la Sierra Nevada.</p>
-      </div>
-
-      <SearchFilters />
-
-      <div className="flex items-center justify-between px-1 text-xs text-slate-500 font-semibold">
-        <span>Fincas disponibles:</span>
-        <span><strong className="text-slate-800 font-bold">{properties.length}</strong> fincas</span>
-      </div>
-
-      {properties.length > 0 ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-          {properties.map((property) => (
-            <CardInicio key={property.id} property={property} />
-          ))}
-        </div>
-      ) : (
-        <div className="bg-white/80 border border-slate-100 rounded-3xl p-12 text-center max-w-md mx-auto space-y-3">
-          <p className="text-slate-500 text-sm font-bold">No encontramos fincas que coincidan con tu búsqueda.</p>
-        </div>
-      )}
-    </div>
-  );
-}
-
-export default async function Page({
+export default async function FincasPage({
   searchParams,
 }: {
-  searchParams?: Promise<{
-    query?: string;
-    page?: string;
-    minPrice?: string;
-    maxPrice?: string;
-    guests?: string;
-    bedrooms?: string;
-    bathrooms?: string;
-    amenities?: string;
-    startDate?: string;
-    endDate?: string;
-  }>;
+  searchParams?: Promise<HomeSearchParams>;
 }) {
-  const resolvedSearchParams = (await searchParams) || {};
-  const currentPage = Number(resolvedSearchParams.page) || 1;
-
-  const filters: PropertyFilters = {
-    query: resolvedSearchParams.query || '',
-    minPrice: resolvedSearchParams.minPrice ? Number(resolvedSearchParams.minPrice) : undefined,
-    maxPrice: resolvedSearchParams.maxPrice ? Number(resolvedSearchParams.maxPrice) : undefined,
-    guests: resolvedSearchParams.guests ? Number(resolvedSearchParams.guests) : undefined,
-    bedrooms: resolvedSearchParams.bedrooms ? Number(resolvedSearchParams.bedrooms) : undefined,
-    bathrooms: resolvedSearchParams.bathrooms ? Number(resolvedSearchParams.bathrooms) : undefined,
-    amenities: resolvedSearchParams.amenities ? resolvedSearchParams.amenities.split(',') : undefined,
-    startDate: resolvedSearchParams.startDate || '',
-    endDate: resolvedSearchParams.endDate || '',
-  };
-
-  const keyString = JSON.stringify(resolvedSearchParams);
-
   return (
-    <Suspense 
-      key={keyString}
-      fallback={
-        <div className="space-y-6 animate-pulse">
-          <div className="bg-slate-200 rounded-2xl h-14 w-full" />
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="bg-slate-200 rounded-3xl aspect-[4/3] w-full" />
-            ))}
-          </div>
-        </div>
-      }
-    >
-      <FincasPageContent filters={filters} currentPage={currentPage} />
-    </Suspense>
+    <CategoryView
+      categoryQuery="Finca"
+      titleEs="Fincas"
+      titleEn="Country Estates (Fincas)"
+      subtitleEs="Fincas privadas rodeadas de vegetación, piscina y descanso total."
+      subtitleEn="Private country estates surrounded by lush nature, pools, and peaceful landscapes."
+      searchParams={searchParams}
+      locale="es"
+    />
   );
 }

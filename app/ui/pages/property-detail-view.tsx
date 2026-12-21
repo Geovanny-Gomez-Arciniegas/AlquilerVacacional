@@ -1,0 +1,345 @@
+import { cache } from 'react';
+import type { Metadata } from 'next';
+import {
+  fetchPropertyById,
+  fetchPropertyReviews,
+  fetchPropertyPricingBundle,
+} from '@/app/lib/data';
+import { buildSocialDescription, toAbsoluteUrl } from '@/app/lib/site-url';
+import { Locale, translateCategoryLabel } from '@/app/lib/i18n';
+import { notFound } from 'next/navigation';
+import Link from 'next/link';
+import { auth } from '@/auth';
+import BookingWidget from '@/app/alojamientos/[id]/booking-widget';
+import ReviewsSection from '@/app/alojamientos/[id]/reviews-section';
+import PropertyGallery from '@/app/alojamientos/[id]/property-gallery';
+import ContactHostButton from '@/app/alojamientos/[id]/contact-host-button';
+import {
+  StarIcon,
+  MapPinIcon,
+  ChevronLeftIcon,
+} from '@heroicons/react/24/solid';
+import PropertyMap from '@/app/ui/map/property-map';
+import PropertyAmenities from '@/app/ui/amenities/property-amenities';
+
+export const getCachedProperty = cache(async (id: string) => fetchPropertyById(id));
+
+export async function buildPropertyMetadata(
+  id: string,
+  locale: Locale
+): Promise<Metadata> {
+  const property = await getCachedProperty(id);
+  const isEn = locale === 'en';
+
+  if (!property || property.is_published === false) {
+    return {
+      title: isEn ? 'Property not found' : 'Alojamiento no encontrado',
+      description: isEn
+        ? 'The vacation rental you are looking for is not available on EcoBooking.'
+        : 'El alojamiento que buscas no está disponible en EcoBooking.',
+      robots: { index: false, follow: false },
+    };
+  }
+
+  const esPath = `/alojamientos/${property.id}`;
+  const enPath = `/en/alojamientos/${property.id}`;
+  const canonicalUrl = toAbsoluteUrl(isEn ? enPath : esPath);
+  const categoryLabel = translateCategoryLabel(property.category, locale);
+
+  const pageTitle = `${property.title} · ${property.city}`;
+  const fallbackDescription = isEn
+    ? `${categoryLabel} in ${property.city}, ${property.country} · Up to ${property.max_guests} guests, ${property.bedrooms} ${property.bedrooms === 1 ? 'bedroom' : 'bedrooms'} & ${property.bathrooms} ${property.bathrooms === 1 ? 'bath' : 'baths'}.`
+    : `${property.category} en ${property.city}, ${property.country} · Hasta ${property.max_guests} huéspedes, ${property.bedrooms} ${property.bedrooms === 1 ? 'habitación' : 'habitaciones'} y ${property.bathrooms} ${property.bathrooms === 1 ? 'baño' : 'baños'}.`;
+
+  const socialDescription = isEn
+    ? buildSocialDescription(
+        `${categoryLabel} in ${property.city}, ${property.country}. ${property.description || ''}`,
+        fallbackDescription,
+        165
+      )
+    : buildSocialDescription(property.description, fallbackDescription, 165);
+
+  const primaryImage =
+    property.images?.find((img) => img.is_primary) || property.images?.[0];
+  const hasPrimaryImage = Boolean(primaryImage?.url);
+  const ogImageUrl = hasPrimaryImage
+    ? toAbsoluteUrl(String(primaryImage!.url))
+    : toAbsoluteUrl('/og-ecobooking.jpg');
+
+  const ogImageDescriptor = hasPrimaryImage
+    ? {
+        url: ogImageUrl,
+        alt: `${property.title} — ${property.city}`,
+      }
+    : {
+        url: ogImageUrl,
+        width: 1200,
+        height: 630,
+        alt: 'EcoBooking Santa Marta — Vacation Rentals',
+        type: 'image/jpeg',
+      };
+
+  return {
+    title: pageTitle,
+    description: socialDescription,
+    alternates: {
+      canonical: canonicalUrl,
+      languages: {
+        'es-CO': toAbsoluteUrl(esPath),
+        'en-US': toAbsoluteUrl(enPath),
+        'x-default': toAbsoluteUrl(esPath),
+      },
+    },
+    openGraph: {
+      type: 'website',
+      locale: isEn ? 'en_US' : 'es_CO',
+      siteName: 'EcoBooking',
+      url: canonicalUrl,
+      title: pageTitle,
+      description: socialDescription,
+      images: [ogImageDescriptor],
+    },
+    twitter: {
+      card: 'summary_large_image',
+      title: pageTitle,
+      description: socialDescription,
+      images: [ogImageUrl],
+    },
+  };
+}
+
+export default async function PropertyDetailView({
+  id,
+  locale,
+}: {
+  id: string;
+  locale: Locale;
+}) {
+  const session = await auth();
+  const isLoggedIn = !!session?.user;
+  const isEn = locale === 'en';
+
+  const [property, reviews, pricingBundle] = await Promise.all([
+    getCachedProperty(id),
+    fetchPropertyReviews(id),
+    fetchPropertyPricingBundle(id),
+  ]);
+
+  if (!property) {
+    notFound();
+  }
+
+  const sessionUser = session?.user as { id?: string; role?: string } | undefined;
+  const isDraft = property.is_published === false;
+  const isOwnerOrAdmin = Boolean(
+    sessionUser &&
+      (sessionUser.role === 'admin' ||
+        (sessionUser.id && String(sessionUser.id) === String(property.host_id)))
+  );
+
+  if (isDraft && !isOwnerOrAdmin) {
+    notFound();
+  }
+
+  const publicPricingBundle = pricingBundle
+    ? {
+        ...pricingBundle,
+        hostId: undefined,
+        icalToken: null,
+        externalCalendars: [],
+        bookedRanges: pricingBundle.bookedRanges.map((r) => ({
+          start_date: r.start_date,
+          end_date: r.end_date,
+        })),
+      }
+    : null;
+
+  const galleryImages = (property.images || []).map((img) => ({
+    id: String(img.id),
+    url: String(img.url),
+    is_primary: Boolean(img.is_primary),
+  }));
+
+  return (
+    <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8 animate-in fade-in duration-500">
+      {/* Banner de vista previa si está en borrador */}
+      {isDraft && (
+        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="text-xs sm:text-sm">
+            <strong className="font-extrabold">
+              {isEn ? 'Draft preview:' : 'Vista previa de borrador:'}
+            </strong>{' '}
+            {isEn
+              ? 'This listing is not published yet and is hidden from public search.'
+              : 'Este alojamiento aún no está publicado y no aparece en las búsquedas públicas. Cuando esté listo, publícalo desde tu panel.'}
+          </div>
+          <Link
+            href="/host"
+            className="px-4 py-2 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-extrabold whitespace-nowrap shrink-0 text-center transition-colors"
+          >
+            {isEn ? 'Go to Host Panel' : 'Ir a Mis Alojamientos'}
+          </Link>
+        </div>
+      )}
+
+      {/* Botón Volver */}
+      <div>
+        <Link
+          href={isEn ? '/en' : '/'}
+          className="inline-flex items-center text-sm font-semibold text-emerald-600 hover:text-emerald-700 transition-colors"
+        >
+          <ChevronLeftIcon className="w-4 h-4 mr-1" />
+          {isEn ? 'Back to home' : 'Volver a inicio'}
+        </Link>
+      </div>
+
+      {/* Título y Header */}
+      <div className="space-y-2">
+        <h1 className="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight">
+          {property.title}
+        </h1>
+        <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-600">
+          {property.rating && (
+            <div className="flex items-center gap-1">
+              <StarIcon className="w-5 h-5 text-amber-500" />
+              <span className="text-slate-800 font-bold">
+                {Number(property.rating).toFixed(1)}
+              </span>
+            </div>
+          )}
+          <span className="text-slate-300">•</span>
+          <div className="flex items-center gap-1">
+            <MapPinIcon className="w-4 h-4 text-emerald-500" />
+            <span className="underline decoration-slate-300 hover:decoration-slate-400 cursor-pointer">
+              {property.city}, {property.country}
+            </span>
+          </div>
+          <span className="text-slate-300">•</span>
+          <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider">
+            {translateCategoryLabel(property.category, locale)}
+          </span>
+        </div>
+      </div>
+
+      {/* Galería y Carrusel */}
+      <PropertyGallery
+        images={galleryImages}
+        title={property.title}
+        city={property.city}
+        category={translateCategoryLabel(property.category, locale)}
+        rating={Number(property.rating) || undefined}
+        pricePerNight={Number(property.price_per_night) || undefined}
+      />
+
+      {/* Contenido principal y Sidebar */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-12 pt-6">
+        {/* Columna Izquierda (Detalles) */}
+        <div className="lg:col-span-2 space-y-8">
+          {/* Info del anfitrión y capacidad */}
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+            <div className="min-w-0">
+              <h2 className="text-xl font-bold text-slate-800 leading-snug">
+                {isEn
+                  ? `Entire place hosted by ${property.host_name}`
+                  : `Alojamiento entero anfitrión: ${property.host_name}`}
+              </h2>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-slate-500 text-sm">
+                <span>
+                  {property.max_guests} {isEn ? 'guests' : 'huéspedes'}
+                </span>
+                <span>•</span>
+                <span>
+                  {property.bedrooms}{' '}
+                  {isEn
+                    ? property.bedrooms === 1
+                      ? 'bedroom'
+                      : 'bedrooms'
+                    : property.bedrooms === 1
+                      ? 'habitación'
+                      : 'habitaciones'}
+                </span>
+                <span>•</span>
+                <span>
+                  {property.bathrooms}{' '}
+                  {isEn
+                    ? property.bathrooms === 1
+                      ? 'bath'
+                      : 'baths'
+                    : property.bathrooms === 1
+                      ? 'baño'
+                      : 'baños'}
+                </span>
+              </div>
+            </div>
+            <div className="flex items-center gap-3 shrink-0">
+              <ContactHostButton
+                propertyId={property.id}
+                propertyTitle={property.title}
+                hostName={property.host_name || (isEn ? 'Host' : 'Anfitrión')}
+                isLoggedIn={isLoggedIn}
+                isOwnProperty={Boolean(
+                  (session?.user as any)?.id &&
+                    String((session?.user as any).id) === String(property.host_id)
+                )}
+              />
+              <div className="w-12 h-12 sm:w-14 sm:h-14 bg-emerald-100 ring-2 ring-emerald-200/70 rounded-full flex items-center justify-center text-emerald-700 font-black text-xl shadow-inner shrink-0">
+                {property.host_name ? property.host_name.charAt(0).toUpperCase() : 'H'}
+              </div>
+            </div>
+          </div>
+
+          {/* Descripción */}
+          <div className="space-y-4 pb-6 border-b border-slate-100">
+            <h3 className="text-lg font-bold text-slate-800">
+              {isEn ? 'About this space' : 'Acerca de este espacio'}
+            </h3>
+            <p className="text-slate-600 leading-relaxed whitespace-pre-line">
+              {property.description}
+            </p>
+          </div>
+
+          {/* Comodidades */}
+          <PropertyAmenities amenities={property.amenities || []} />
+
+          {/* Mapa Interactivo de Ubicación */}
+          <PropertyMap
+            title={property.title}
+            city={property.city}
+            propertyId={property.id}
+            address={property.address}
+            latitude={
+              property.latitude !== null && property.latitude !== undefined
+                ? Number(property.latitude)
+                : null
+            }
+            longitude={
+              property.longitude !== null && property.longitude !== undefined
+                ? Number(property.longitude)
+                : null
+            }
+          />
+        </div>
+
+        {/* Columna Derecha (Sidebar Pegajoso / Booking) */}
+        <div className="relative">
+          <div className="sticky top-24">
+            <BookingWidget
+              propertyId={property.id}
+              pricePerNight={Number(property.price_per_night)}
+              maxGuests={property.max_guests}
+              isLoggedIn={isLoggedIn}
+              pricingBundle={publicPricingBundle}
+            />
+          </div>
+        </div>
+      </div>
+
+      {/* Sección de Reseñas */}
+      <ReviewsSection
+        propertyId={property.id}
+        reviews={reviews}
+        currentRating={property.rating}
+      />
+    </div>
+  );
+}
