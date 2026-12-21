@@ -4,9 +4,9 @@ import type { HomeSearchParams } from '@/app/ui/pages/home-view';
 import { toAbsoluteUrl } from '@/app/lib/site-url';
 
 export const metadata: Metadata = {
-  title: 'Vacation Houses & Villas in Santa Marta & Colombia',
+  title: 'Vacation Houses & Villas with Pool in Santa Marta',
   description:
-    'Spacious vacation homes and villas with pool, ocean view, and private amenities for families and groups.',
+    'Rent spacious vacation houses and villas for families and groups in Santa Marta and Cartagena with private pools, AC, and direct booking.',
   alternates: {
     canonical: toAbsoluteUrl('/en/houses'),
     languages: {

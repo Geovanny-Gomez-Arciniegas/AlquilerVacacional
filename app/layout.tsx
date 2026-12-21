@@ -6,9 +6,9 @@ import WelcomeBanner from '@/app/ui/welcome-banner';
 import { getSiteUrl } from '@/app/lib/site-url';
 
 const SITE_URL = getSiteUrl();
-const DEFAULT_TITLE = 'EcoBooking Santa Marta - Alquiler Vacacional';
+const DEFAULT_TITLE = 'Alquiler Vacacional en Santa Marta y Colombia | EcoBooking';
 const DEFAULT_DESCRIPTION =
-  'Reserva los mejores apartamentos, cabañas y casas vacacionales en Santa Marta y destinos turísticos de Colombia.';
+  'Reserva directa sin comisiones en apartamentos frente al mar, cabañas en Tayrona y Minca, casas y fincas vacacionales en Santa Marta y Cartagena.';
 const DEFAULT_OG_IMAGE = '/og-ecobooking.jpg';
 
 export const metadata: Metadata = {

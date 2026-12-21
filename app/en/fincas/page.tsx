@@ -4,9 +4,9 @@ import type { HomeSearchParams } from '@/app/ui/pages/home-view';
 import { toAbsoluteUrl } from '@/app/lib/site-url';
 
 export const metadata: Metadata = {
-  title: 'Country Estates & Fincas in Colombia',
+  title: 'Private Fincas & Country Estates in Santa Marta',
   description:
-    'Relax at private country estates and eco fincas with pools, nature trails, and panoramic mountain views.',
+    'Book private country estates and eco fincas with pools and mountain views for families and groups in Santa Marta and Colombia.',
   alternates: {
     canonical: toAbsoluteUrl('/en/fincas'),
     languages: {

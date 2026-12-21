@@ -4,9 +4,9 @@ import type { HomeSearchParams } from '@/app/ui/pages/home-view';
 import { toAbsoluteUrl } from '@/app/lib/site-url';
 
 export const metadata: Metadata = {
-  title: 'Casas Vacacionales en Santa Marta y Colombia',
+  title: 'Casas Vacacionales con Piscina en Santa Marta',
   description:
-    'Casas amplias para familias y grupos con piscina, vista al mar y comodidades privadas.',
+    'Alquiler de casas vacacionales amplias para familias y grupos en Santa Marta, Centro Histórico y Cartagena. Piscina, aire acondicionado y WiFi.',
   alternates: {
     canonical: toAbsoluteUrl('/Casas'),
     languages: {

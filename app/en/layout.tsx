@@ -2,9 +2,9 @@ import { Metadata } from 'next';
 import { getSiteUrl, toAbsoluteUrl } from '@/app/lib/site-url';
 
 const SITE_URL = getSiteUrl();
-const EN_TITLE = 'EcoBooking Santa Marta - Vacation Rentals & Eco Cabins';
+const EN_TITLE = 'Vacation Rentals in Santa Marta & Colombia | EcoBooking';
 const EN_DESCRIPTION =
-  'Book beachfront apartments, eco cabins near Tayrona, and charming vacation homes in Santa Marta and Colombia with direct local rates.';
+  'Book beachfront apartments, eco cabins near Tayrona & Minca, and vacation homes in Santa Marta and Cartagena with direct local rates.';
 
 export const metadata: Metadata = {
   title: {

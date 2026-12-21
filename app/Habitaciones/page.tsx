@@ -4,9 +4,9 @@ import type { HomeSearchParams } from '@/app/ui/pages/home-view';
 import { toAbsoluteUrl } from '@/app/lib/site-url';
 
 export const metadata: Metadata = {
-  title: 'Habitaciones Privadas en Santa Marta y Colombia',
+  title: 'Habitaciones Privadas en Santa Marta y Minca',
   description:
-    'Habitaciones cómodas y privadas en Santa Marta, Minca y destinos turísticos de Colombia.',
+    'Reserva habitaciones privadas cómodas y económicas con WiFi y aire acondicionado en Santa Marta, Centro Histórico, Taganga y Minca.',
   alternates: {
     canonical: toAbsoluteUrl('/Habitaciones'),
     languages: {
