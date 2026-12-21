@@ -9,7 +9,12 @@ import {
   DocumentTextIcon,
   GlobeAltIcon,
 } from '@heroicons/react/24/outline';
-import { updateProperty, deleteProperty, togglePropertyPublish } from '@/app/lib/actions';
+import {
+  updateProperty,
+  deleteProperty,
+  togglePropertyPublish,
+  triggerIndexNowSync,
+} from '@/app/lib/actions';
 import { HostProperty } from '@/app/host/dashboard-client';
 import { compressAndConvertToWebP } from '@/app/lib/image-optimizer';
 import { ArrowUpTrayIcon } from '@heroicons/react/24/outline';
@@ -68,6 +73,42 @@ export default function AdminDashboardClient({
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [isSyncingIndexNow, setIsSyncingIndexNow] = useState(false);
+  const [indexNowFeedback, setIndexNowFeedback] = useState<{
+    type: 'success' | 'info' | 'error';
+    message: string;
+  } | null>(null);
+
+  const handleIndexNowSync = async () => {
+    setIsSyncingIndexNow(true);
+    setIndexNowFeedback(null);
+    try {
+      const result = await triggerIndexNowSync();
+      if (result.skipped) {
+        setIndexNowFeedback({
+          type: 'info',
+          message: result.reason || 'Sincronización omitida en este entorno.',
+        });
+      } else if (result.ok) {
+        setIndexNowFeedback({
+          type: 'success',
+          message: `${result.submitted} URLs enviadas a IndexNow (Bing, DuckDuckGo, Yahoo).`,
+        });
+      } else {
+        setIndexNowFeedback({
+          type: 'error',
+          message: result.reason || 'No se pudo completar el envío a IndexNow.',
+        });
+      }
+    } catch (error: any) {
+      setIndexNowFeedback({
+        type: 'error',
+        message: error?.message || 'Error al sincronizar IndexNow.',
+      });
+    } finally {
+      setIsSyncingIndexNow(false);
+    }
+  };
 
   const handleOpenEdit = async (property: AdminProperty) => {
     setEditingProperty(property);
@@ -265,6 +306,30 @@ export default function AdminDashboardClient({
             <p className="text-xs sm:text-sm text-slate-400 font-light max-w-xl">
               Aquí puedes ver, editar y eliminar cualquier alojamiento registrado en el sistema.
             </p>
+          </div>
+          <div className="flex flex-col items-start md:items-end gap-2">
+            <button
+              type="button"
+              onClick={handleIndexNowSync}
+              disabled={isSyncingIndexNow}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition disabled:opacity-60"
+            >
+              <GlobeAltIcon className={`w-4 h-4 ${isSyncingIndexNow ? 'animate-spin' : ''}`} />
+              <span>{isSyncingIndexNow ? 'Enviando a IndexNow...' : 'Sincronizar IndexNow (Bing)'}</span>
+            </button>
+            {indexNowFeedback && (
+              <p
+                className={`text-xs ${
+                  indexNowFeedback.type === 'error'
+                    ? 'text-rose-300'
+                    : indexNowFeedback.type === 'success'
+                      ? 'text-emerald-300'
+                      : 'text-slate-300'
+                }`}
+              >
+                {indexNowFeedback.message}
+              </p>
+            )}
           </div>
         </div>
       </div>
