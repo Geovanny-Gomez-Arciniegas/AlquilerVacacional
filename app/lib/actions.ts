@@ -1,5 +1,6 @@
 'use server';
 
+
 import { sql } from '@vercel/postgres';
 import { revalidatePath } from 'next/cache';
 import { after } from 'next/server';
@@ -258,11 +259,11 @@ export async function updateProperty(id: string, formData: FormData) {
   const autoTranslated =
     (hasTitleEn && !rawTitleEn) || (hasDescriptionEn && !rawDescriptionEn)
       ? await autoTranslatePropertyFields({
-          title,
-          description,
-          titleEn: hasTitleEn ? rawTitleEn : 'skip',
-          descriptionEn: hasDescriptionEn ? rawDescriptionEn : 'skip',
-        })
+        title,
+        description,
+        titleEn: hasTitleEn ? rawTitleEn : 'skip',
+        descriptionEn: hasDescriptionEn ? rawDescriptionEn : 'skip',
+      })
       : null;
 
   const titleEn = hasTitleEn ? rawTitleEn ?? autoTranslated?.titleEn ?? null : undefined;
@@ -470,10 +471,10 @@ export async function deleteProperty(id: string) {
     await sql`DELETE FROM images WHERE property_id = ${id}`;
     await sql`DELETE FROM bookings WHERE property_id = ${id}`;
     await sql`DELETE FROM reviews WHERE property_id = ${id}`;
-    
+
     // Finalmente, eliminar la propiedad
     await sql`DELETE FROM properties WHERE id = ${id}`;
-    
+
     revalidatePath('/host');
     revalidatePath('/admin');
     revalidatePath('/');
@@ -717,17 +718,17 @@ export async function cancelBooking(bookingId: string) {
     if (propId && guestId) {
       const startStr = bookingRes.rows[0]?.start_date
         ? formatDateSpanish(
-            bookingRes.rows[0].start_date instanceof Date
-              ? bookingRes.rows[0].start_date.toISOString().split('T')[0]
-              : String(bookingRes.rows[0].start_date).split('T')[0]
-          )
+          bookingRes.rows[0].start_date instanceof Date
+            ? bookingRes.rows[0].start_date.toISOString().split('T')[0]
+            : String(bookingRes.rows[0].start_date).split('T')[0]
+        )
         : '';
       const endStr = bookingRes.rows[0]?.end_date
         ? formatDateSpanish(
-            bookingRes.rows[0].end_date instanceof Date
-              ? bookingRes.rows[0].end_date.toISOString().split('T')[0]
-              : String(bookingRes.rows[0].end_date).split('T')[0]
-          )
+          bookingRes.rows[0].end_date instanceof Date
+            ? bookingRes.rows[0].end_date.toISOString().split('T')[0]
+            : String(bookingRes.rows[0].end_date).split('T')[0]
+        )
         : '';
 
       await recordBookingSystemMessage({
