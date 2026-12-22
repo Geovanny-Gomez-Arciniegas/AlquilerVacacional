@@ -120,6 +120,7 @@ export async function fetchFilteredProperties(
           SELECT 
             p.id, 
             p.title, 
+            p.title_en,
             p.city, 
             p.country, 
             p.address,
@@ -141,7 +142,7 @@ export async function fetchFilteredProperties(
           WHERE
             COALESCE(p.is_published, true) = true AND
             (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
-            (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
+            (p.title ILIKE ${`%${query}%`} OR COALESCE(p.title_en, '') ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
             (p.price_per_night >= ${minPrice}) AND
             (p.price_per_night <= ${maxPrice}) AND
             (p.max_guests >= ${guests}) AND
@@ -188,6 +189,7 @@ export async function fetchFilteredProperties(
         SELECT 
           p.id, 
           p.title, 
+          p.title_en,
           p.city, 
           p.country, 
           p.address,
@@ -209,7 +211,7 @@ export async function fetchFilteredProperties(
         WHERE
           COALESCE(p.is_published, true) = true AND
           (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
-          (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
+          (p.title ILIKE ${`%${query}%`} OR COALESCE(p.title_en, '') ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
           (p.price_per_night >= ${minPrice}) AND
           (p.price_per_night <= ${maxPrice}) AND
           (p.max_guests >= ${guests}) AND
@@ -283,7 +285,7 @@ export async function fetchPropertiesPagination(
             WHERE
               COALESCE(p.is_published, true) = true AND
               (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
-              (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
+              (p.title ILIKE ${`%${query}%`} OR COALESCE(p.title_en, '') ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
               (p.price_per_night >= ${minPrice}) AND
               (p.price_per_night <= ${maxPrice}) AND
               (p.max_guests >= ${guests}) AND
@@ -328,7 +330,7 @@ export async function fetchPropertiesPagination(
             WHERE
               COALESCE(p.is_published, true) = true AND
               (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
-              (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
+              (p.title ILIKE ${`%${query}%`} OR COALESCE(p.title_en, '') ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
               (p.price_per_night >= ${minPrice}) AND
               (p.price_per_night <= ${maxPrice}) AND
               (p.max_guests >= ${guests}) AND
@@ -347,7 +349,7 @@ export async function fetchPropertiesPagination(
             WHERE
               COALESCE(p.is_published, true) = true AND
               (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
-              (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
+              (p.title ILIKE ${`%${query}%`} OR COALESCE(p.title_en, '') ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
               (p.price_per_night >= ${minPrice}) AND
               (p.price_per_night <= ${maxPrice}) AND
               (p.max_guests >= ${guests}) AND
@@ -392,7 +394,7 @@ export async function fetchPropertiesPagination(
             WHERE
               COALESCE(p.is_published, true) = true AND
               (${category ? category : ''} = '' OR p.category ILIKE ${`%${category}%`}) AND
-              (p.title ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
+              (p.title ILIKE ${`%${query}%`} OR COALESCE(p.title_en, '') ILIKE ${`%${query}%`} OR p.city ILIKE ${`%${query}%`} OR p.country ILIKE ${`%${query}%`}) AND
               (p.price_per_night >= ${minPrice}) AND
               (p.price_per_night <= ${maxPrice}) AND
               (p.max_guests >= ${guests}) AND
@@ -476,6 +478,7 @@ export async function fetchHostProperties(hostId: string) {
       SELECT 
         p.id, 
         p.title, 
+        p.title_en,
         p.city, 
         p.country, 
         p.address,
@@ -501,6 +504,7 @@ export async function fetchHostProperties(hostId: string) {
         p.rating,
         COALESCE(p.is_published, true) AS is_published,
         p.description,
+        p.description_en,
         i.url AS image_url
       FROM properties p
       LEFT JOIN inventory_units iu ON p.inventory_unit_id = iu.id
@@ -523,6 +527,7 @@ export async function fetchAllPropertiesForAdmin() {
       SELECT 
         p.id, 
         p.title, 
+        p.title_en,
         p.city, 
         p.country, 
         p.address,
@@ -538,6 +543,7 @@ export async function fetchAllPropertiesForAdmin() {
         p.rating,
         COALESCE(p.is_published, true) AS is_published,
         p.description,
+        p.description_en,
         p.host_id,
         u.name AS host_name,
         i.url AS image_url

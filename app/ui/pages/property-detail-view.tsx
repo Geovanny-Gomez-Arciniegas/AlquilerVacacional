@@ -6,7 +6,7 @@ import {
   fetchPropertyPricingBundle,
 } from '@/app/lib/data';
 import { buildSocialDescription, toAbsoluteUrl } from '@/app/lib/site-url';
-import { Locale, translateCategoryLabel } from '@/app/lib/i18n';
+import { Locale, getLocalizedPropertyText, translateCategoryLabel } from '@/app/lib/i18n';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { auth } from '@/auth';
@@ -45,19 +45,24 @@ export async function buildPropertyMetadata(
   const enPath = `/en/alojamientos/${property.id}`;
   const canonicalUrl = toAbsoluteUrl(isEn ? enPath : esPath);
   const categoryLabel = translateCategoryLabel(property.category, locale);
+  const { title: localizedTitle, description: localizedDescription } =
+    getLocalizedPropertyText(property, locale);
+  const hasEnglishDescription = Boolean(property.description_en?.trim());
 
-  const pageTitle = `${property.title} · ${property.city}`;
+  const pageTitle = `${localizedTitle} · ${property.city}`;
   const fallbackDescription = isEn
     ? `${categoryLabel} in ${property.city}, ${property.country} · Up to ${property.max_guests} guests, ${property.bedrooms} ${property.bedrooms === 1 ? 'bedroom' : 'bedrooms'} & ${property.bathrooms} ${property.bathrooms === 1 ? 'bath' : 'baths'}.`
     : `${property.category} en ${property.city}, ${property.country} · Hasta ${property.max_guests} huéspedes, ${property.bedrooms} ${property.bedrooms === 1 ? 'habitación' : 'habitaciones'} y ${property.bathrooms} ${property.bathrooms === 1 ? 'baño' : 'baños'}.`;
 
   const socialDescription = isEn
     ? buildSocialDescription(
-        `${categoryLabel} in ${property.city}, ${property.country}. ${property.description || ''}`,
+        hasEnglishDescription
+          ? localizedDescription
+          : `${categoryLabel} in ${property.city}, ${property.country}. ${localizedDescription}`,
         fallbackDescription,
         165
       )
-    : buildSocialDescription(property.description, fallbackDescription, 165);
+    : buildSocialDescription(localizedDescription, fallbackDescription, 165);
 
   const primaryImage =
     property.images?.find((img) => img.is_primary) || property.images?.[0];
@@ -69,7 +74,7 @@ export async function buildPropertyMetadata(
   const ogImageDescriptor = hasPrimaryImage
     ? {
         url: ogImageUrl,
-        alt: `${property.title} — ${property.city}`,
+        alt: `${localizedTitle} — ${property.city}`,
       }
     : {
         url: ogImageUrl,
@@ -160,6 +165,9 @@ export default async function PropertyDetailView({
     is_primary: Boolean(img.is_primary),
   }));
 
+  const { title: localizedTitle, description: localizedDescription } =
+    getLocalizedPropertyText(property, locale);
+
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8 animate-in fade-in duration-500">
       {/* Banner de vista previa si está en borrador */}
@@ -196,7 +204,7 @@ export default async function PropertyDetailView({
       {/* Título y Header */}
       <div className="space-y-2">
         <h1 className="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight">
-          {property.title}
+          {localizedTitle}
         </h1>
         <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-600">
           {property.rating && (
@@ -224,7 +232,7 @@ export default async function PropertyDetailView({
       {/* Galería y Carrusel */}
       <PropertyGallery
         images={galleryImages}
-        title={property.title}
+        title={localizedTitle}
         city={property.city}
         category={translateCategoryLabel(property.category, locale)}
         rating={Number(property.rating) || undefined}
@@ -274,7 +282,7 @@ export default async function PropertyDetailView({
             <div className="flex items-center gap-3 shrink-0">
               <ContactHostButton
                 propertyId={property.id}
-                propertyTitle={property.title}
+                propertyTitle={localizedTitle}
                 hostName={property.host_name || (isEn ? 'Host' : 'Anfitrión')}
                 isLoggedIn={isLoggedIn}
                 isOwnProperty={Boolean(
@@ -294,7 +302,7 @@ export default async function PropertyDetailView({
               {isEn ? 'About this space' : 'Acerca de este espacio'}
             </h3>
             <p className="text-slate-600 leading-relaxed whitespace-pre-line">
-              {property.description}
+              {localizedDescription}
             </p>
           </div>
 
@@ -303,7 +311,7 @@ export default async function PropertyDetailView({
 
           {/* Mapa Interactivo de Ubicación */}
           <PropertyMap
-            title={property.title}
+            title={localizedTitle}
             city={property.city}
             propertyId={property.id}
             address={property.address}
