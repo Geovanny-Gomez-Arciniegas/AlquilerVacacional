@@ -43,6 +43,25 @@ export function getLocalizedPropertyPath(propertyId: string, locale: Locale): st
     : `/alojamientos/${propertyId}`;
 }
 
+export function getLocalizedPropertyText(
+  property: {
+    title: string;
+    title_en?: string | null;
+    description?: string | null;
+    description_en?: string | null;
+  },
+  locale: Locale
+): { title: string; description: string } {
+  const isEn = locale === 'en';
+  const titleEn = property.title_en?.trim();
+  const descriptionEn = property.description_en?.trim();
+
+  return {
+    title: isEn && titleEn ? titleEn : property.title,
+    description: isEn && descriptionEn ? descriptionEn : property.description || '',
+  };
+}
+
 export function translateCategoryLabel(category: string, locale: Locale): string {
   if (locale === 'es') return category;
   const map: Record<string, string> = {

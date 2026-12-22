@@ -60,6 +60,7 @@ const DEFAULT_IMAGES: Record<string, string> = {
 export type HostProperty = {
   id: string;
   title: string;
+  title_en?: string | null;
   city: string;
   country: string;
   address?: string | null;
@@ -75,6 +76,7 @@ export type HostProperty = {
   rating: number;
   is_published?: boolean;
   description: string;
+  description_en?: string | null;
   image_url?: string;
   inventory_unit_id?: string | null;
   inventory_unit_name?: string | null;
@@ -128,8 +130,10 @@ export default function DashboardClient({
 
   // Form State
   const [formName, setFormName] = useState('');
+  const [formNameEn, setFormNameEn] = useState('');
   const [formCategory, setFormCategory] = useState<typeof CATEGORIES[number]>('Cabaña');
   const [formDescription, setFormDescription] = useState('');
+  const [formDescriptionEn, setFormDescriptionEn] = useState('');
   const [formLocation, setFormLocation] = useState('');
   const [formAddress, setFormAddress] = useState('');
   const [formLatitude, setFormLatitude] = useState<number | null>(null);
@@ -157,8 +161,10 @@ export default function DashboardClient({
     setCreatingVersionFrom(null);
     setSaveError('');
     setFormName('');
+    setFormNameEn('');
     setFormCategory('Cabaña');
     setFormDescription('');
+    setFormDescriptionEn('');
     setFormLocation('Santa Marta');
     setFormAddress('');
     setFormLatitude(null);
@@ -184,8 +190,10 @@ export default function DashboardClient({
     setSaveError('');
     setUploadError('');
     setFormName(`${property.title} — Plan Especial`);
+    setFormNameEn(property.title_en ? `${property.title_en} — Special Plan` : '');
     setFormCategory((property.category as typeof CATEGORIES[number]) || 'Cabaña');
     setFormDescription(property.description);
+    setFormDescriptionEn(property.description_en || '');
     setFormLocation(property.city);
     setFormAddress(property.address || '');
     setFormLatitude(
@@ -245,8 +253,10 @@ export default function DashboardClient({
     setCreatingVersionFrom(null);
     setSaveError('');
     setFormName(property.title);
+    setFormNameEn(property.title_en || '');
     setFormCategory(property.category as typeof CATEGORIES[number] || 'Cabaña');
     setFormDescription(property.description);
+    setFormDescriptionEn(property.description_en || '');
     setFormLocation(property.city);
     setFormAddress(property.address || '');
     setFormLatitude(
@@ -414,7 +424,9 @@ export default function DashboardClient({
 
     const formData = new FormData();
     formData.append('title', formName);
+    formData.append('titleEn', formNameEn);
     formData.append('description', formDescription);
+    formData.append('descriptionEn', formDescriptionEn);
     formData.append('category', formCategory);
     formData.append('location', formLocation);
     if (formAddress.trim()) formData.append('address', formAddress.trim());
@@ -874,6 +886,18 @@ export default function DashboardClient({
                 <label className="block text-xs font-bold text-slate-600">Nombre *</label>
                 <input required value={formName} onChange={e => setFormName(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs" />
 
+                <div>
+                  <label className="block text-xs font-bold text-slate-500">
+                    Título en inglés (EN — opcional)
+                  </label>
+                  <input
+                    value={formNameEn}
+                    onChange={e => setFormNameEn(e.target.value)}
+                    placeholder="Ej: Oceanfront Suite with Private Jacuzzi..."
+                    className="mt-1 w-full px-3 py-2 border rounded-xl text-xs"
+                  />
+                </div>
+
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="block text-xs font-bold text-slate-600">Categoría *</label>
@@ -908,6 +932,19 @@ export default function DashboardClient({
 
                 <label className="block text-xs font-bold text-slate-600">Descripción *</label>
                 <textarea required rows={3} value={formDescription} onChange={e => setFormDescription(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs" />
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-500">
+                    Descripción en inglés (EN — opcional)
+                  </label>
+                  <textarea
+                    rows={3}
+                    value={formDescriptionEn}
+                    onChange={e => setFormDescriptionEn(e.target.value)}
+                    placeholder="Se mostrará cuando el viajero cambie el idioma a EN..."
+                    className="mt-1 w-full px-3 py-2 border rounded-xl text-xs"
+                  />
+                </div>
 
                 <LocationPicker
                   key={editingProperty?.id || 'new-property-map'}

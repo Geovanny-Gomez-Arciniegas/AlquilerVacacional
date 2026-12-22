@@ -24,7 +24,9 @@ export async function ensureDynamicPricingSchema(): Promise<void> {
           ADD COLUMN IF NOT EXISTS address VARCHAR(255),
           ADD COLUMN IF NOT EXISTS latitude DOUBLE PRECISION,
           ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION,
-          ADD COLUMN IF NOT EXISTS is_published BOOLEAN NOT NULL DEFAULT TRUE
+          ADD COLUMN IF NOT EXISTS is_published BOOLEAN NOT NULL DEFAULT TRUE,
+          ADD COLUMN IF NOT EXISTS title_en VARCHAR(255),
+          ADD COLUMN IF NOT EXISTS description_en TEXT
       `;
 
       await sql`

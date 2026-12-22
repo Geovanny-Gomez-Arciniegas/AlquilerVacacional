@@ -15,6 +15,7 @@ import { useCurrency } from '@/app/ui/currency-context';
 import {
   AMENITY_EN_LABELS,
   getLocalizedPropertyPath,
+  getLocalizedPropertyText,
   translateCategoryLabel,
 } from '@/app/lib/i18n';
 import { 
@@ -33,6 +34,7 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
   const { locale, formatPrice, formatReference } = useCurrency();
   const isEn = locale === 'en';
   const detailHref = getLocalizedPropertyPath(property.id, locale);
+  const { title: localizedTitle } = getLocalizedPropertyText(property, locale);
   const referencePrice = formatReference(property.price_per_night);
 
   const includedAmenities = normalizeAmenityList(property.amenities).filter(
@@ -49,7 +51,7 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
           {property.image_url ? (
             <img
               src={property.image_url}
-              alt={property.title}
+              alt={localizedTitle}
               className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-500"
             />
           ) : (
@@ -88,7 +90,7 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
             {/* Título */}
             <Link href={detailHref}>
               <h3 className="text-base font-extrabold text-slate-800 line-clamp-1 group-hover:text-emerald-600 transition-colors">
-                {property.title}
+                {localizedTitle}
               </h3>
             </Link>
 

@@ -102,7 +102,9 @@ async function revalidatePropertyAndSiblings(propertyId: string, unitId?: string
   revalidatePath('/host');
   revalidatePath('/admin');
   revalidatePath('/');
+  revalidatePath('/en');
   revalidatePath(`/alojamientos/${propertyId}`);
+  revalidatePath(`/en/alojamientos/${propertyId}`);
 
   let resolvedUnitId = unitId ?? null;
   if (!resolvedUnitId && UUID_REGEX.test(propertyId)) {
@@ -138,7 +140,9 @@ const DEFAULT_IMAGES: Record<string, string> = {
 
 export async function createProperty(formData: FormData, hostId: string) {
   const title = formData.get('title') as string;
+  const titleEn = ((formData.get('titleEn') as string) || '').trim() || null;
   const description = formData.get('description') as string;
+  const descriptionEn = ((formData.get('descriptionEn') as string) || '').trim() || null;
   const category = formData.get('category') as string;
   const location = formData.get('location') as string;
   const price = Math.max(1, Math.floor(Number(formData.get('price')) || 1));
@@ -205,8 +209,8 @@ export async function createProperty(formData: FormData, hostId: string) {
     const isPublished = formData.get('isPublished') !== 'false';
 
     const insertedProperty = await sql`
-      INSERT INTO properties (host_id, title, description, city, country, address, latitude, longitude, category, price_per_night, cleaning_fee, max_guests, bedrooms, bathrooms, amenities, rating, inventory_unit_id, is_published)
-      VALUES (${hostId}, ${title}, ${description}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${cleaningFee}, ${capacity}, ${bedrooms}, ${bathrooms}, ${toPgTextArray(amenities)}, 5.0, ${resolvedUnitId}, ${isPublished})
+      INSERT INTO properties (host_id, title, title_en, description, description_en, city, country, address, latitude, longitude, category, price_per_night, cleaning_fee, max_guests, bedrooms, bathrooms, amenities, rating, inventory_unit_id, is_published)
+      VALUES (${hostId}, ${title}, ${titleEn}, ${description}, ${descriptionEn}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${cleaningFee}, ${capacity}, ${bedrooms}, ${bathrooms}, ${toPgTextArray(amenities)}, 5.0, ${resolvedUnitId}, ${isPublished})
       RETURNING id
     `;
 
@@ -236,7 +240,13 @@ export async function createProperty(formData: FormData, hostId: string) {
 
 export async function updateProperty(id: string, formData: FormData) {
   const title = formData.get('title') as string;
+  const hasTitleEn = formData.has('titleEn');
+  const titleEn = hasTitleEn ? ((formData.get('titleEn') as string) || '').trim() || null : undefined;
   const description = formData.get('description') as string;
+  const hasDescriptionEn = formData.has('descriptionEn');
+  const descriptionEn = hasDescriptionEn
+    ? ((formData.get('descriptionEn') as string) || '').trim() || null
+    : undefined;
   const category = formData.get('category') as string;
   const location = formData.get('location') as string;
   const price = Math.max(1, Math.floor(Number(formData.get('price')) || 1));
@@ -345,7 +355,9 @@ export async function updateProperty(id: string, formData: FormData) {
       UPDATE properties
       SET 
         title = ${title},
+        title_en = CASE WHEN ${hasTitleEn} THEN ${titleEn ?? null} ELSE title_en END,
         description = ${description},
+        description_en = CASE WHEN ${hasDescriptionEn} THEN ${descriptionEn ?? null} ELSE description_en END,
         city = ${city},
         country = ${country},
         address = ${address},

@@ -16,7 +16,9 @@ export type Property = {
   id: string;
   host_id: string;
   title: string;
+  title_en?: string | null;
   description: string;
+  description_en?: string | null;
   city: string;
   country: string;
   address?: string | null;
