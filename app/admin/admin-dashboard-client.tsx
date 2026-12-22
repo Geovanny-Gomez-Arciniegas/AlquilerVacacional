@@ -75,7 +75,29 @@ export default function AdminDashboardClient({
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [isTranslating, setIsTranslating] = useState(false);
   const [isSyncingIndexNow, setIsSyncingIndexNow] = useState(false);
+
+  const handleAutoTranslate = async () => {
+    if (!formName.trim() && !formDescription.trim()) return;
+    setIsTranslating(true);
+    try {
+      const res = await fetch('/api/translate', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: formName,
+          description: formDescription,
+        }),
+      });
+      if (!res.ok) return;
+      const data = (await res.json()) as { titleEn?: string; descriptionEn?: string };
+      if (data.titleEn) setFormNameEn(data.titleEn);
+      if (data.descriptionEn) setFormDescriptionEn(data.descriptionEn);
+    } finally {
+      setIsTranslating(false);
+    }
+  };
   const [indexNowFeedback, setIndexNowFeedback] = useState<{
     type: 'success' | 'info' | 'error';
     message: string;
@@ -460,9 +482,19 @@ export default function AdminDashboardClient({
                 <input required value={formName} onChange={e => setFormName(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs" />
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500">
-                    Título en inglés (EN — opcional)
-                  </label>
+                  <div className="flex items-center justify-between gap-2">
+                    <label className="block text-xs font-bold text-slate-500">
+                      Título en inglés (EN — se traduce automáticamente si se deja vacío)
+                    </label>
+                    <button
+                      type="button"
+                      onClick={handleAutoTranslate}
+                      disabled={isTranslating || (!formName.trim() && !formDescription.trim())}
+                      className="text-[11px] font-bold text-emerald-600 hover:text-emerald-700 disabled:opacity-50 cursor-pointer shrink-0"
+                    >
+                      {isTranslating ? 'Traduciendo...' : 'Traducir con Google'}
+                    </button>
+                  </div>
                   <input
                     value={formNameEn}
                     onChange={e => setFormNameEn(e.target.value)}
@@ -508,13 +540,13 @@ export default function AdminDashboardClient({
 
                 <div>
                   <label className="block text-xs font-bold text-slate-500">
-                    Descripción en inglés (EN — opcional)
+                    Descripción en inglés (EN — se traduce automáticamente si se deja vacía)
                   </label>
                   <textarea
                     rows={3}
                     value={formDescriptionEn}
                     onChange={e => setFormDescriptionEn(e.target.value)}
-                    placeholder="Se mostrará cuando el viajero cambie el idioma a EN..."
+                    placeholder="Si la dejas vacía, se traducirá automáticamente al guardar..."
                     className="mt-1 w-full px-3 py-2 border rounded-xl text-xs"
                   />
                 </div>
