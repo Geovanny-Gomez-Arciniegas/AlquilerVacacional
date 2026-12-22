@@ -9,6 +9,7 @@ import {
   notifyPropertyIndexNow,
   submitAllSiteUrlsToIndexNow,
 } from './indexnow';
+import { autoTranslatePropertyFields } from './translate';
 import { fetchPropertyPricingBundle } from './data';
 import { calculateStayQuote } from './pricing-engine';
 import { ensureDynamicPricingSchema } from './pricing-schema';
@@ -140,9 +141,15 @@ const DEFAULT_IMAGES: Record<string, string> = {
 
 export async function createProperty(formData: FormData, hostId: string) {
   const title = formData.get('title') as string;
-  const titleEn = ((formData.get('titleEn') as string) || '').trim() || null;
+  const rawTitleEn = ((formData.get('titleEn') as string) || '').trim() || null;
   const description = formData.get('description') as string;
-  const descriptionEn = ((formData.get('descriptionEn') as string) || '').trim() || null;
+  const rawDescriptionEn = ((formData.get('descriptionEn') as string) || '').trim() || null;
+  const { titleEn, descriptionEn } = await autoTranslatePropertyFields({
+    title,
+    description,
+    titleEn: rawTitleEn,
+    descriptionEn: rawDescriptionEn,
+  });
   const category = formData.get('category') as string;
   const location = formData.get('location') as string;
   const price = Math.max(1, Math.floor(Number(formData.get('price')) || 1));
@@ -241,11 +248,26 @@ export async function createProperty(formData: FormData, hostId: string) {
 export async function updateProperty(id: string, formData: FormData) {
   const title = formData.get('title') as string;
   const hasTitleEn = formData.has('titleEn');
-  const titleEn = hasTitleEn ? ((formData.get('titleEn') as string) || '').trim() || null : undefined;
+  const rawTitleEn = hasTitleEn ? ((formData.get('titleEn') as string) || '').trim() || null : undefined;
   const description = formData.get('description') as string;
   const hasDescriptionEn = formData.has('descriptionEn');
-  const descriptionEn = hasDescriptionEn
+  const rawDescriptionEn = hasDescriptionEn
     ? ((formData.get('descriptionEn') as string) || '').trim() || null
+    : undefined;
+
+  const autoTranslated =
+    (hasTitleEn && !rawTitleEn) || (hasDescriptionEn && !rawDescriptionEn)
+      ? await autoTranslatePropertyFields({
+          title,
+          description,
+          titleEn: hasTitleEn ? rawTitleEn : 'skip',
+          descriptionEn: hasDescriptionEn ? rawDescriptionEn : 'skip',
+        })
+      : null;
+
+  const titleEn = hasTitleEn ? rawTitleEn ?? autoTranslated?.titleEn ?? null : undefined;
+  const descriptionEn = hasDescriptionEn
+    ? rawDescriptionEn ?? autoTranslated?.descriptionEn ?? null
     : undefined;
   const category = formData.get('category') as string;
   const location = formData.get('location') as string;
