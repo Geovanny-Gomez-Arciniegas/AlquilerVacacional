@@ -148,17 +148,17 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
       />
 
       {/* Modal Content */}
-      <div className="relative w-full max-w-lg bg-white rounded-3xl shadow-2xl overflow-hidden border border-slate-100 z-10 max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-200">
+      <div className="relative w-full max-w-lg bg-white dark:bg-slate-800 rounded-3xl shadow-2xl overflow-hidden border border-slate-100 dark:border-slate-700 z-10 max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-200">
         
         {/* Header */}
-        <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100 flex-shrink-0">
-          <h3 className="text-lg font-bold text-slate-800 flex items-center gap-2">
+        <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex-shrink-0">
+          <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <SparklesIcon className="w-5 h-5 text-emerald-500" />
             <span>Reservar Alojamiento</span>
           </h3>
           <button 
             onClick={onClose}
-            className="p-1.5 rounded-full hover:bg-slate-100 text-slate-400 hover:text-slate-700 transition-colors"
+            className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
           >
             <XMarkIcon className="w-5 h-5" />
           </button>
@@ -169,28 +169,28 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
           {!isConfirmed ? (
             <form onSubmit={handleBook} className="space-y-6">
               {errorMsg && (
-                <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-700 text-xs font-medium">
+                <div className="p-3 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 rounded-xl text-rose-700 dark:text-rose-200 text-xs font-medium">
                   {errorMsg}
                 </div>
               )}
 
               {/* Información Propiedad Rápida */}
-              <div className="flex gap-4 p-3 bg-slate-50 rounded-2xl border border-slate-100">
+              <div className="flex gap-4 p-3 bg-slate-50 dark:bg-slate-900/70 rounded-2xl border border-slate-100 dark:border-slate-700">
                 <img 
                   src={property.image_url || ''} 
                   alt={property.title}
-                  className="w-20 h-20 object-cover rounded-xl border border-slate-200"
+                  className="w-20 h-20 object-cover rounded-xl border border-slate-200 dark:border-slate-700"
                 />
                 <div className="flex flex-col justify-center">
-                  <span className="text-xs font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-full w-max">
+                  <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full w-max">
                     {property.category}
                   </span>
-                  <h4 className="text-sm font-bold text-slate-800 line-clamp-1 mt-1">
+                  <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 line-clamp-1 mt-1">
                     {property.title}
                   </h4>
-                  <p className="text-xs text-slate-500 mt-0.5">{property.city}</p>
-                  <p className="text-sm font-extrabold text-slate-800 mt-1">
-                    {formatPrice(property.price_per_night)} <span className="text-xs font-normal text-slate-500">/ noche</span>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{property.city}</p>
+                  <p className="text-sm font-extrabold text-slate-800 dark:text-slate-100 mt-1">
+                    {formatPrice(property.price_per_night)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">/ noche</span>
                   </p>
                 </div>
               </div>
@@ -198,7 +198,7 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
               {/* Fechas */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                  <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <CalendarDaysIcon className="w-4 h-4 text-emerald-500" />
                     Entrada (Check-in)
                   </label>
@@ -208,11 +208,11 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                     value={checkIn}
                     onChange={(e) => handleCheckInChange(e.target.value)}
                     min={todayStr}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-slate-700"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-slate-700 dark:text-slate-200 dark:[color-scheme:dark]"
                   />
                 </div>
                 <div className="space-y-1">
-                  <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                  <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <CalendarDaysIcon className="w-4 h-4 text-emerald-500" />
                     Salida (Check-out)
                   </label>
@@ -222,21 +222,21 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                     value={checkOut}
                     onChange={(e) => handleCheckOutChange(e.target.value)}
                     min={minCheckOut}
-                    className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-slate-700"
+                    className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-slate-700 dark:text-slate-200 dark:[color-scheme:dark]"
                   />
                 </div>
               </div>
 
               {/* Huéspedes */}
               <div className="space-y-1">
-                <label className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
+                <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                   <UsersIcon className="w-4 h-4 text-emerald-500" />
                   Número de Huéspedes
                 </label>
                 <select 
                   value={guests}
                   onChange={(e) => setGuests(Number(e.target.value))}
-                  className="w-full px-3.5 py-2.5 bg-white border border-slate-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-slate-700"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:border-transparent text-slate-700 dark:text-slate-200 dark:[color-scheme:dark]"
                 >
                   {Array.from({ length: property.max_guests }, (_, i) => i + 1).map((num) => (
                     <option key={num} value={num}>
@@ -248,30 +248,30 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
 
               {/* Desglose de Precios */}
               {nights > 0 ? (
-                <div className="p-4 bg-slate-50/50 border border-slate-100 rounded-2xl space-y-3">
-                  <div className="flex justify-between text-sm text-slate-600">
+                <div className="p-4 bg-slate-50/50 dark:bg-slate-900/70 border border-slate-100 dark:border-slate-700 rounded-2xl space-y-3">
+                  <div className="flex justify-between text-sm text-slate-600 dark:text-slate-300">
                     <span>{formatPrice(property.price_per_night)} x {nights} {nights === 1 ? 'noche' : 'noches'}</span>
                     <span>{formatPrice(subtotal)}</span>
                   </div>
                   {cleaningFee > 0 ? (
-                    <div className="flex justify-between text-sm text-slate-600">
+                    <div className="flex justify-between text-sm text-slate-600 dark:text-slate-300">
                       <span>Tarifa de aseo (pago único)</span>
                       <span>{formatPrice(cleaningFee)}</span>
                     </div>
                   ) : (
-                    <div className="flex justify-between text-sm text-emerald-700">
+                    <div className="flex justify-between text-sm text-emerald-700 dark:text-emerald-400">
                       <span>Servicio de aseo</span>
                       <span className="font-bold">Incluido</span>
                     </div>
                   )}
-                  <hr className="border-slate-100" />
-                  <div className="flex justify-between text-base font-extrabold text-slate-800">
+                  <hr className="border-slate-100 dark:border-slate-700" />
+                  <div className="flex justify-between text-base font-extrabold text-slate-800 dark:text-slate-100">
                     <span>Total a pagar</span>
-                    <span className="text-emerald-600">{formatPrice(total)}</span>
+                    <span className="text-emerald-600 dark:text-emerald-400">{formatPrice(total)}</span>
                   </div>
                 </div>
               ) : (
-                <div className="p-4 bg-amber-50 border border-amber-100 text-amber-800 rounded-2xl text-xs text-center">
+                <div className="p-4 bg-amber-50 dark:bg-amber-950/50 border border-amber-100 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 rounded-2xl text-xs text-center">
                   Selecciona una fecha de salida posterior a la fecha de entrada para ver el cálculo del precio.
                 </div>
               )}
@@ -280,7 +280,7 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
               <button 
                 type="submit"
                 disabled={isSubmitting || (isLoggedIn && nights <= 0)}
-                className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-200 text-white font-extrabold text-base rounded-2xl shadow-lg shadow-emerald-100 disabled:shadow-none hover:shadow-emerald-200 hover:-translate-y-[1px] active:translate-y-0 transition-all cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-2"
+                className="w-full py-3.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-slate-200 dark:disabled:bg-slate-700 text-white font-extrabold text-base rounded-2xl shadow-lg shadow-emerald-100 dark:shadow-none disabled:shadow-none hover:shadow-emerald-200 hover:-translate-y-[1px] active:translate-y-0 transition-all cursor-pointer disabled:cursor-not-allowed flex items-center justify-center gap-2"
               >
                 {isSubmitting ? (
                   <>
@@ -297,37 +297,37 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
           ) : (
             /* Pantalla de reserva exitosa */
             <div className="py-8 px-4 flex flex-col items-center text-center space-y-4 animate-in fade-in zoom-in-95 duration-300">
-              <div className="w-16 h-16 bg-emerald-50 border border-emerald-100 text-emerald-500 rounded-full flex items-center justify-center animate-bounce-slow">
+              <div className="w-16 h-16 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800/60 text-emerald-500 rounded-full flex items-center justify-center animate-bounce-slow">
                 <CheckCircleIcon className="w-10 h-10" />
               </div>
-              <h4 className="text-2xl font-extrabold text-slate-800">¡Reserva Confirmada!</h4>
-              <p className="text-sm text-slate-600 max-w-sm">
-                Hemos registrado tu reserva para <span className="font-semibold text-slate-800">{property.title}</span>. Todo está listo para tu viaje.
+              <h4 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100">¡Reserva Confirmada!</h4>
+              <p className="text-sm text-slate-600 dark:text-slate-300 max-w-sm">
+                Hemos registrado tu reserva para <span className="font-semibold text-slate-800 dark:text-slate-100">{property.title}</span>. Todo está listo para tu viaje.
               </p>
 
-              <div className="w-full bg-slate-50 border border-slate-100 rounded-2xl p-4 space-y-2.5 text-left text-xs text-slate-600">
+              <div className="w-full bg-slate-50 dark:bg-slate-900/70 border border-slate-100 dark:border-slate-700 rounded-2xl p-4 space-y-2.5 text-left text-xs text-slate-600 dark:text-slate-300">
                 <div className="flex justify-between">
                   <span className="font-bold">Código de Confirmación:</span>
-                  <span className="font-extrabold text-emerald-600 bg-emerald-50 border border-emerald-100 px-2.5 py-0.5 rounded-md text-[13px]">{confirmationCode}</span>
+                  <span className="font-extrabold text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800/60 px-2.5 py-0.5 rounded-md text-[13px]">{confirmationCode}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Fechas:</span>
-                  <span className="font-semibold text-slate-800">{checkIn} hasta {checkOut} ({nights} noches)</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">{checkIn} hasta {checkOut} ({nights} noches)</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Huéspedes:</span>
-                  <span className="font-semibold text-slate-800">{guests}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">{guests}</span>
                 </div>
                 <div className="flex justify-between">
                   <span>Total Pagado:</span>
-                  <span className="font-bold text-slate-800">{formatPrice(total)}</span>
+                  <span className="font-bold text-slate-800 dark:text-slate-100">{formatPrice(total)}</span>
                 </div>
               </div>
 
               <div className="pt-4 w-full">
                 <button
                   onClick={onClose}
-                  className="w-full py-3 bg-slate-800 hover:bg-slate-900 text-white font-bold text-sm rounded-xl transition-colors cursor-pointer"
+                  className="w-full py-3 bg-slate-800 dark:bg-emerald-600 hover:bg-slate-900 dark:hover:bg-emerald-500 text-white font-bold text-sm rounded-xl transition-colors cursor-pointer"
                 >
                   Cerrar
                 </button>

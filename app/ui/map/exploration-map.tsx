@@ -188,7 +188,7 @@ export default function ExplorationMap({ properties }: ExplorationMapProps) {
 
   return (
     <div className="space-y-4 animate-in fade-in duration-300">
-      <div className="relative w-full h-[560px] sm:h-[600px] rounded-3xl overflow-hidden border border-slate-200 shadow-lg bg-slate-100">
+      <div className="relative w-full h-[560px] sm:h-[600px] rounded-3xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-lg bg-slate-100 dark:bg-slate-900">
         {/* Mapa interactivo real */}
         <div ref={mapContainerRef} className="w-full h-full z-0" />
 
@@ -228,8 +228,8 @@ export default function ExplorationMap({ properties }: ExplorationMapProps) {
 
         {/* Tarjeta de Vista Previa Emergente del Alojamiento Seleccionado */}
         {selectedProperty && (
-          <div className="absolute bottom-5 left-4 right-4 z-[400] max-w-sm mx-auto bg-white/95 backdrop-blur-md rounded-3xl p-4 shadow-2xl border border-slate-200 flex gap-4 items-center animate-in slide-in-from-bottom-4 duration-200">
-            <div className="relative w-24 h-24 rounded-2xl overflow-hidden bg-slate-100 shrink-0">
+          <div className="absolute bottom-5 left-4 right-4 z-[400] max-w-sm mx-auto bg-white/95 dark:bg-slate-800/95 backdrop-blur-md rounded-3xl p-4 shadow-2xl border border-slate-200 dark:border-slate-700 flex gap-4 items-center animate-in slide-in-from-bottom-4 duration-200">
+            <div className="relative w-24 h-24 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-700 shrink-0">
               <img
                 src={selectedProperty.image_url || '/placeholder.jpg'}
                 alt={selectedProperty.title}
@@ -242,26 +242,26 @@ export default function ExplorationMap({ properties }: ExplorationMapProps) {
 
             <div className="flex-1 min-w-0 space-y-1">
               <div className="flex justify-between items-start">
-                <h4 className="text-xs font-extrabold text-slate-900 truncate pr-2">
+                <h4 className="text-xs font-extrabold text-slate-900 dark:text-slate-100 truncate pr-2">
                   {selectedProperty.title}
                 </h4>
                 <button
                   type="button"
                   onClick={() => setSelectedProperty(null)}
-                  className="text-slate-400 hover:text-slate-600 p-0.5"
+                  className="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 p-0.5"
                 >
                   <XMarkIcon className="w-4 h-4" />
                 </button>
               </div>
 
-              <p className="text-[11px] text-slate-500 font-medium truncate">
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
                 📍 {selectedProperty.address || selectedProperty.city}
               </p>
 
               <div className="pt-1 flex items-center justify-between">
                 <div>
                   <span className="text-[9px] uppercase font-bold text-slate-400 block">Noche</span>
-                  <span className="text-xs font-black text-slate-900">
+                  <span className="text-xs font-black text-slate-900 dark:text-slate-100">
                     {formatPrice(Number(selectedProperty.price_per_night) || 0)}
                   </span>
                 </div>

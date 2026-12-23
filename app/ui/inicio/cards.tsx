@@ -44,10 +44,10 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
 
   return (
     <>
-      <div className="group bg-white rounded-3xl overflow-hidden border border-slate-100 hover:border-slate-200 shadow-sm hover:shadow-xl hover:-translate-y-[3px] transition-all duration-350 flex flex-col h-full">
+      <div className="group bg-white dark:bg-slate-800 rounded-3xl overflow-hidden border border-slate-100 dark:border-slate-700/80 hover:border-slate-200 dark:hover:border-slate-600 shadow-sm hover:shadow-xl dark:shadow-none hover:-translate-y-[3px] transition-all duration-350 flex flex-col h-full">
         
         {/* Imagen del Alojamiento */}
-        <Link href={detailHref} className="relative w-full aspect-[4/3] overflow-hidden bg-slate-100 block group/img">
+        <Link href={detailHref} className="relative w-full aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-slate-700 block group/img">
           {property.image_url ? (
             <img
               src={property.image_url}
@@ -55,14 +55,14 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
               className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-500"
             />
           ) : (
-            <div className="w-full h-full bg-slate-200 flex items-center justify-center text-slate-400">
+            <div className="w-full h-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-400">
               {isEn ? 'No Image' : 'Sin Imagen'}
             </div>
           )}
 
           {/* Categoría Badge */}
           <div className="absolute top-3.5 left-3.5 z-10">
-            <span className="bg-white/90 backdrop-blur-md text-emerald-800 font-extrabold text-[10px] uppercase tracking-wider px-3 py-1 rounded-full shadow-sm border border-white/50">
+            <span className="bg-white/90 dark:bg-slate-900/85 backdrop-blur-md text-emerald-800 dark:text-emerald-300 font-extrabold text-[10px] uppercase tracking-wider px-3 py-1 rounded-full shadow-sm border border-white/50 dark:border-slate-700/70">
               {translateCategoryLabel(property.category, locale)}
             </span>
           </div>
@@ -82,22 +82,22 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
         <div className="p-5 flex flex-col justify-between flex-1 space-y-4">
           <div className="space-y-2">
             {/* Ubicación */}
-            <div className="flex items-center gap-1.5 text-slate-500 text-xs font-semibold">
+            <div className="flex items-center gap-1.5 text-slate-500 dark:text-slate-400 text-xs font-semibold">
               <MapPinIcon className="w-4 h-4 text-emerald-500 shrink-0" />
               <span className="line-clamp-1">{property.city}, {property.country}</span>
             </div>
 
             {/* Título */}
             <Link href={detailHref}>
-              <h3 className="text-base font-extrabold text-slate-800 line-clamp-1 group-hover:text-emerald-600 transition-colors">
+              <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100 line-clamp-1 group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">
                 {localizedTitle}
               </h3>
             </Link>
 
             {/* Capacidad y Distribución */}
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 pt-1 font-medium">
+            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400 pt-1 font-medium">
               <div className="flex items-center gap-1">
-                <UsersIcon className="w-3.5 h-3.5 text-slate-400" />
+                <UsersIcon className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                 <span>{property.max_guests} {isEn ? 'guests' : 'huésp.'}</span>
               </div>
               <span>•</span>
@@ -125,9 +125,9 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
                   return (
                     <span
                       key={amenity.id}
-                      className="inline-flex items-center gap-1 bg-slate-100/90 text-slate-700 text-[10px] font-semibold px-2 py-0.5 rounded-md max-w-[155px]"
+                      className="inline-flex items-center gap-1 bg-slate-100/90 dark:bg-slate-700/70 text-slate-700 dark:text-slate-200 text-[10px] font-semibold px-2 py-0.5 rounded-md max-w-[155px]"
                     >
-                      <AmenityIcon amenityId={amenity.id} className="w-3.5 h-3.5 text-slate-600 shrink-0" />
+                      <AmenityIcon amenityId={amenity.id} className="w-3.5 h-3.5 text-slate-600 dark:text-slate-300 shrink-0" />
                       <span className="truncate">{label}</span>
                     </span>
                   );
@@ -142,12 +142,12 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
           </div>
 
           {/* Precio y Acción */}
-          <div className="pt-3 border-t border-slate-100 flex items-center justify-between gap-2">
+          <div className="pt-3 border-t border-slate-100 dark:border-slate-700/80 flex items-center justify-between gap-2">
             <div className="min-w-0">
               <span className="text-[10px] uppercase font-bold tracking-wider text-slate-400 block">
                 {isEn ? 'Per night' : 'Precio noche'}
               </span>
-              <span className="text-lg font-extrabold text-slate-800 bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-transparent">
+              <span className="text-lg font-extrabold text-slate-800 dark:text-slate-100 bg-gradient-to-r from-slate-900 to-slate-700 dark:from-slate-100 dark:to-slate-300 bg-clip-text text-transparent">
                 {formatPrice(property.price_per_night)}
               </span>
               {referencePrice && (
@@ -159,7 +159,7 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
             
             <button 
               onClick={() => setIsModalOpen(true)}
-              className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs tracking-wide uppercase rounded-xl shadow-md hover:shadow-lg shadow-emerald-50 hover:shadow-emerald-100 transition-all hover:-translate-y-[1px] active:translate-y-0 cursor-pointer shrink-0"
+              className="px-5 py-2.5 bg-emerald-500 hover:bg-emerald-600 text-white font-extrabold text-xs tracking-wide uppercase rounded-xl shadow-md hover:shadow-lg shadow-emerald-50 dark:shadow-none hover:shadow-emerald-100 dark:hover:shadow-none transition-all hover:-translate-y-[1px] active:translate-y-0 cursor-pointer shrink-0"
             >
               {isEn ? 'Book' : 'Reservar'}
             </button>

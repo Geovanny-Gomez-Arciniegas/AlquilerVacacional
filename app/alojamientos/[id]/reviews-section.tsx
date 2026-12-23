@@ -72,10 +72,10 @@ export default function ReviewsSection({
   };
 
   return (
-    <div className="space-y-8 pt-8 border-t border-slate-200">
+    <div className="space-y-8 pt-8 border-t border-slate-200 dark:border-slate-800">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h3 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+          <h3 className="text-xl font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <StarIcon className="w-6 h-6 text-amber-500" />
             <span>
               {currentRating ? Number(currentRating).toFixed(1) : isEn ? 'New' : 'Nuevo'}
@@ -92,7 +92,7 @@ export default function ReviewsSection({
               )
             </span>
           </h3>
-          <p className="text-xs text-slate-500 mt-1">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {isEn
               ? 'Verified ratings from guests who completed a stay.'
               : 'Calificaciones verificadas de huéspedes con estadía completada.'}
@@ -102,16 +102,16 @@ export default function ReviewsSection({
 
       {/* Formulario o Aviso de Reseña Verificada */}
       {eligibility.canReview ? (
-        <form onSubmit={handleSubmit} className="bg-slate-50 border border-slate-200 p-6 rounded-3xl space-y-4 shadow-sm">
+        <form onSubmit={handleSubmit} className="bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-6 rounded-3xl space-y-4 shadow-sm">
           <div className="flex items-center gap-2">
-            <ShieldCheckIcon className="w-4 h-4 text-emerald-600" />
-            <h4 className="font-bold text-slate-800 text-sm">
+            <ShieldCheckIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+            <h4 className="font-bold text-slate-800 dark:text-slate-100 text-sm">
               {isEn ? 'Leave a review for your stay' : 'Deja tu opinión sobre tu estadía'}
             </h4>
           </div>
 
           {submitted && (
-            <div className="p-3 bg-emerald-50 border border-emerald-200 rounded-xl text-emerald-800 text-xs font-semibold animate-in fade-in">
+            <div className="p-3 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 rounded-xl text-emerald-800 dark:text-emerald-200 text-xs font-semibold animate-in fade-in">
               {isEn
                 ? 'Thank you for your review! Your feedback helps the EcoBooking community.'
                 : '¡Gracias por tu reseña! Tu opinión ayuda a mantener la comunidad confiable de EcoBooking.'}
@@ -119,14 +119,14 @@ export default function ReviewsSection({
           )}
 
           {errorMsg && (
-            <div className="p-3 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-semibold">
+            <div className="p-3 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 rounded-xl text-rose-800 dark:text-rose-200 text-xs font-semibold">
               {errorMsg}
             </div>
           )}
 
           {/* Selección de Estrellas */}
           <div className="flex items-center gap-1">
-            <span className="text-xs font-semibold text-slate-600 mr-2">
+            <span className="text-xs font-semibold text-slate-600 dark:text-slate-300 mr-2">
               {isEn ? 'Your rating:' : 'Tu calificación:'}
             </span>
             {[1, 2, 3, 4, 5].map((star) => (
@@ -141,7 +141,7 @@ export default function ReviewsSection({
                 {star <= (hoverRating || rating) ? (
                   <StarIcon className="w-6 h-6 text-amber-500" />
                 ) : (
-                  <StarOutlineIcon className="w-6 h-6 text-slate-300" />
+                  <StarOutlineIcon className="w-6 h-6 text-slate-300 dark:text-slate-600" />
                 )}
               </button>
             ))}
@@ -158,7 +158,7 @@ export default function ReviewsSection({
                   ? 'How was your stay? Share the highlights of this property...'
                   : '¿Qué te pareció la estadía? Comparte los puntos fuertes del alojamiento...'
               }
-              className="w-full p-3 bg-white border border-slate-300 rounded-2xl text-xs text-slate-800 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none resize-none"
+              className="w-full p-3 bg-white dark:bg-slate-900/80 border border-slate-300 dark:border-slate-700 rounded-2xl text-xs text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:ring-2 focus:ring-emerald-500 focus:border-emerald-500 focus:outline-none resize-none"
               required
             />
           </div>
@@ -166,7 +166,7 @@ export default function ReviewsSection({
           <button
             type="submit"
             disabled={isSubmitting || !comment.trim()}
-            className="px-6 py-2.5 bg-slate-900 hover:bg-slate-800 disabled:bg-slate-300 disabled:cursor-not-allowed text-white rounded-xl font-bold text-xs shadow-sm transition-all"
+            className="px-6 py-2.5 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white rounded-xl font-bold text-xs shadow-sm transition-all"
           >
             {isSubmitting
               ? isEn
@@ -178,13 +178,13 @@ export default function ReviewsSection({
           </button>
         </form>
       ) : (
-        <div className="bg-slate-50 border border-slate-200 p-5 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="bg-slate-50 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 p-5 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="flex items-start gap-3">
-            <div className="w-9 h-9 rounded-2xl bg-slate-200/80 text-slate-600 flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 rounded-2xl bg-slate-200/80 dark:bg-slate-700 text-slate-600 dark:text-slate-300 flex items-center justify-center shrink-0">
               <LockClosedIcon className="w-4 h-4" />
             </div>
             <div className="space-y-0.5">
-              <p className="text-xs font-bold text-slate-800">
+              <p className="text-xs font-bold text-slate-800 dark:text-slate-100">
                 {eligibility.reason === 'already_reviewed'
                   ? isEn
                     ? 'You already reviewed this stay'
@@ -197,7 +197,7 @@ export default function ReviewsSection({
                       ? 'Verified guest reviews only'
                       : 'Reseñas exclusivas para huéspedes verificados'}
               </p>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-slate-500 dark:text-slate-400">
                 {eligibility.reason === 'not_logged_in'
                   ? isEn
                     ? 'Sign in with the account you used to book to leave a review after your stay.'
@@ -220,7 +220,7 @@ export default function ReviewsSection({
           {eligibility.reason === 'not_logged_in' && (
             <Link
               href="/login"
-              className="px-4 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl font-bold text-xs whitespace-nowrap shrink-0 text-center transition-colors"
+              className="px-4 py-2 bg-slate-900 dark:bg-emerald-600 hover:bg-slate-800 dark:hover:bg-emerald-500 text-white rounded-xl font-bold text-xs whitespace-nowrap shrink-0 text-center transition-colors"
             >
               {isEn ? 'Sign in' : 'Iniciar sesión'}
             </Link>
@@ -232,14 +232,14 @@ export default function ReviewsSection({
       {reviews.length > 0 ? (
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {reviews.map((rev) => (
-            <div key={rev.id} className="bg-white border border-slate-100 p-5 rounded-2xl space-y-3 shadow-sm">
+            <div key={rev.id} className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700/80 p-5 rounded-2xl space-y-3 shadow-sm">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 bg-emerald-100 rounded-full flex items-center justify-center text-emerald-700 font-bold text-xs">
+                  <div className="w-9 h-9 bg-emerald-100 dark:bg-emerald-950/70 rounded-full flex items-center justify-center text-emerald-700 dark:text-emerald-300 font-bold text-xs">
                     {rev.guest_name ? rev.guest_name.charAt(0).toUpperCase() : 'H'}
                   </div>
                   <div>
-                    <h5 className="font-bold text-xs text-slate-800">{rev.guest_name || 'Huésped'}</h5>
+                    <h5 className="font-bold text-xs text-slate-800 dark:text-slate-100">{rev.guest_name || 'Huésped'}</h5>
                     <p className="text-[10px] text-slate-400">
                       {new Date(rev.created_at).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' })}
                     </p>
@@ -250,21 +250,23 @@ export default function ReviewsSection({
                   {Array.from({ length: 5 }).map((_, i) => (
                     <StarIcon
                       key={i}
-                      className={`w-3.5 h-3.5 ${i < rev.rating ? 'text-amber-500' : 'text-slate-200'}`}
+                      className={`w-3.5 h-3.5 ${i < rev.rating ? 'text-amber-500' : 'text-slate-200 dark:text-slate-600'}`}
                     />
                   ))}
                 </div>
               </div>
 
-              <p className="text-xs text-slate-600 leading-relaxed italic">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed italic">
                 &ldquo;{rev.comment}&rdquo;
               </p>
             </div>
           ))}
         </div>
       ) : (
-        <div className="bg-slate-50 border border-slate-100 rounded-2xl p-8 text-center text-slate-400 text-xs">
-          Aún no hay reseñas registradas para este alojamiento. ¡Sé el primero en calificarlo!
+        <div className="bg-slate-50 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700 rounded-2xl p-8 text-center text-slate-400 text-xs">
+          {isEn
+            ? 'There are no reviews for this property yet.'
+            : 'Aún no hay reseñas registradas para este alojamiento.'}
         </div>
       )}
     </div>

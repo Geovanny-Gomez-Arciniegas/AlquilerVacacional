@@ -94,9 +94,9 @@ export default function ContactHostButton({
           role="dialog"
           aria-modal="true"
           aria-label={`Enviar mensaje a ${hostName}`}
-          className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-sm p-4 animate-in fade-in duration-150"
         >
-          <div className="bg-white rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl border border-slate-100">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl border border-slate-100 dark:border-slate-700">
             <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">
@@ -118,15 +118,15 @@ export default function ContactHostButton({
             </div>
 
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
-              <div className="p-3 rounded-2xl bg-amber-50 border border-amber-200/80 flex items-start gap-2.5 text-[11px] text-amber-900 leading-relaxed">
-                <ShieldCheckIcon className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
+              <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 flex items-start gap-2.5 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
+                <ShieldCheckIcon className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <span>
                   Para proteger a huéspedes y anfitriones, realiza tus consultas y reservas dentro de EcoBooking. Teléfonos, correos y enlaces externos se habilitan al confirmar la reserva.
                 </span>
               </div>
 
               <div className="space-y-2">
-                <span className="text-[11px] font-bold text-slate-500">
+                <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
                   Preguntas sugeridas (clic para usar):
                 </span>
                 <div className="flex flex-wrap gap-1.5">
@@ -135,7 +135,7 @@ export default function ContactHostButton({
                       key={idx}
                       type="button"
                       onClick={() => setMessage(q)}
-                      className="text-left px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-[11px] font-medium text-slate-700 transition-colors"
+                      className="text-left px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900/70 hover:bg-emerald-50 dark:hover:bg-emerald-950/60 border border-slate-200 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-700 text-[11px] font-medium text-slate-700 dark:text-slate-200 transition-colors"
                     >
                       {q}
                     </button>
@@ -144,7 +144,7 @@ export default function ContactHostButton({
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
                   Tu mensaje para {hostName} *
                 </label>
                 <textarea
@@ -154,12 +154,12 @@ export default function ContactHostButton({
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
                   placeholder="Cuéntale tus fechas aproximadas, número de personas o cualquier pregunta sobre el alojamiento..."
-                  className="w-full px-3.5 py-2.5 border border-slate-200 rounded-2xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-emerald-400"
+                  className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
                 />
               </div>
 
               {error && (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs font-semibold text-rose-700">
+                <div className="p-3 rounded-xl bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 text-xs font-semibold text-rose-700 dark:text-rose-200">
                   {error}
                 </div>
               )}
@@ -168,7 +168,7 @@ export default function ContactHostButton({
                 <button
                   type="button"
                   onClick={() => setIsOpen(false)}
-                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50"
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
                 >
                   Cancelar
                 </button>

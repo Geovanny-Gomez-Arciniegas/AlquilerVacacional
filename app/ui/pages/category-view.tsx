@@ -34,9 +34,9 @@ async function CategoryPageContent({
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300">
-      <div className="border-b border-slate-100 pb-4">
-        <h1 className="text-2xl font-black text-slate-800 tracking-tight">{title}</h1>
-        <p className="text-xs text-slate-500 mt-1">{subtitle}</p>
+      <div className="border-b border-slate-100 dark:border-slate-800 pb-4">
+        <h1 className="text-2xl font-black text-slate-800 dark:text-slate-100 tracking-tight">{title}</h1>
+        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">{subtitle}</p>
       </div>
 
       <SearchFilters />
