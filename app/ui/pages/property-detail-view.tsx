@@ -4,6 +4,7 @@ import {
   fetchPropertyById,
   fetchPropertyReviews,
   fetchPropertyPricingBundle,
+  fetchUserReviewEligibility,
 } from '@/app/lib/data';
 import { buildSocialDescription, toAbsoluteUrl } from '@/app/lib/site-url';
 import { Locale, getLocalizedPropertyText, translateCategoryLabel } from '@/app/lib/i18n';
@@ -122,12 +123,14 @@ export default async function PropertyDetailView({
 }) {
   const session = await auth();
   const isLoggedIn = !!session?.user;
+  const sessionUserId = (session?.user as { id?: string } | undefined)?.id ?? null;
   const isEn = locale === 'en';
 
-  const [property, reviews, pricingBundle] = await Promise.all([
+  const [property, reviews, pricingBundle, reviewEligibility] = await Promise.all([
     getCachedProperty(id),
     fetchPropertyReviews(id),
     fetchPropertyPricingBundle(id),
+    fetchUserReviewEligibility(id, sessionUserId),
   ]);
 
   if (!property) {
@@ -347,6 +350,8 @@ export default async function PropertyDetailView({
         propertyId={property.id}
         reviews={reviews}
         currentRating={property.rating}
+        eligibility={reviewEligibility}
+        locale={locale}
       />
     </div>
   );

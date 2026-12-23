@@ -11,7 +11,7 @@ import {
   submitAllSiteUrlsToIndexNow,
 } from './indexnow';
 import { autoTranslatePropertyFields } from './translate';
-import { fetchPropertyPricingBundle } from './data';
+import { fetchPropertyPricingBundle, fetchUserReviewEligibility } from './data';
 import { calculateStayQuote } from './pricing-engine';
 import { ensureDynamicPricingSchema } from './pricing-schema';
 import { recordBookingSystemMessage } from './messaging';
@@ -754,15 +754,68 @@ export async function cancelBooking(bookingId: string) {
   }
 }
 
-export async function createReview(formData: FormData) {
-  const propertyId = formData.get('propertyId') as string;
-  const rating = Number(formData.get('rating'));
-  const comment = formData.get('comment') as string;
-  let guestId = formData.get('guestId') as string;
+export async function createReview(
+  formData: FormData
+): Promise<{ ok: boolean; error?: string }> {
+  const session = await auth();
+  if (!session?.user) {
+    return {
+      ok: false,
+      error: 'Debes iniciar sesión para publicar una reseña.',
+    };
+  }
+
+  let guestId = String((session.user as { id?: string }).id || '');
+  if (!guestId && session.user.email) {
+    const userRes = await sql`
+      SELECT id FROM users WHERE email = ${session.user.email} LIMIT 1
+    `;
+    guestId = String(userRes.rows[0]?.id || '');
+  }
 
   if (!guestId) {
-    const guestUser = await sql`SELECT id FROM users WHERE role = 'guest' LIMIT 1`;
-    guestId = guestUser.rows.length > 0 ? guestUser.rows[0].id : 'e8b995cd-4567-4dc2-bccd-671e3db4a451';
+    return {
+      ok: false,
+      error: 'No se pudo verificar tu cuenta de usuario.',
+    };
+  }
+
+  const propertyId = String(formData.get('propertyId') || '').trim();
+  const rating = Math.round(Number(formData.get('rating')));
+  const comment = String(formData.get('comment') || '').trim();
+
+  if (!UUID_REGEX.test(propertyId)) {
+    return { ok: false, error: 'Alojamiento inválido.' };
+  }
+
+  if (!Number.isFinite(rating) || rating < 1 || rating > 5) {
+    return { ok: false, error: 'La calificación debe estar entre 1 y 5 estrellas.' };
+  }
+
+  if (comment.length < 3 || comment.length > 2000) {
+    return {
+      ok: false,
+      error: 'El comentario debe tener entre 3 y 2000 caracteres.',
+    };
+  }
+
+  const eligibility = await fetchUserReviewEligibility(propertyId, guestId);
+  if (!eligibility.canReview) {
+    const errorMap: Record<string, string> = {
+      not_logged_in: 'Debes iniciar sesión para publicar una reseña.',
+      stay_not_finished:
+        'Podrás publicar tu reseña cuando finalice tu estadía (después del check-out).',
+      already_reviewed:
+        'Ya publicaste una reseña para tu estadía en este alojamiento.',
+      no_completed_stay:
+        'Solo los huéspedes con una reserva confirmada y finalizada pueden dejar reseñas.',
+    };
+    return {
+      ok: false,
+      error:
+        errorMap[eligibility.reason] ||
+        'No cumples los requisitos para reseñar este alojamiento.',
+    };
   }
 
   try {
@@ -783,10 +836,16 @@ export async function createReview(formData: FormData) {
     `;
 
     revalidatePath(`/alojamientos/${propertyId}`);
+    revalidatePath(`/en/alojamientos/${propertyId}`);
     revalidatePath('/');
+    revalidatePath('/en');
+    return { ok: true };
   } catch (error) {
     console.error('Database Error:', error);
-    throw new Error('Failed to create review.');
+    return {
+      ok: false,
+      error: 'Ocurrió un error al publicar tu reseña. Inténtalo de nuevo.',
+    };
   }
 }
 
