@@ -172,7 +172,7 @@ export default function EcoCalendar({
   }, [pricingConfig.overrides]);
 
   return (
-    <div className="bg-white border border-slate-200 rounded-2xl p-3.5 shadow-sm space-y-3 select-none">
+    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 shadow-sm space-y-3 select-none">
       {/* Cabecera del mes */}
       <div className="flex items-center justify-between">
         <button
@@ -180,13 +180,13 @@ export default function EcoCalendar({
           onClick={handlePrevMonth}
           disabled={!canGoPrev}
           aria-label="Mes anterior"
-          className="p-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
         >
           <ChevronLeftIcon className="w-4 h-4" />
         </button>
 
         <div className="text-center">
-          <h4 className="text-xs sm:text-sm font-extrabold text-slate-800">
+          <h4 className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">
             {MONTH_NAMES_ES[viewMonth]} {viewYear}
           </h4>
           <p className="text-[10px] text-slate-400 font-medium">
@@ -204,7 +204,7 @@ export default function EcoCalendar({
           type="button"
           onClick={handleNextMonth}
           aria-label="Mes siguiente"
-          className="p-1.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
+          className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
         >
           <ChevronRightIcon className="w-4 h-4" />
         </button>
@@ -258,32 +258,32 @@ export default function EcoCalendar({
           if (isStart || isEnd) {
             cellClasses += 'bg-emerald-600 text-white border-emerald-600 shadow-sm font-bold';
           } else if (isInRange) {
-            cellClasses += 'bg-emerald-50 text-emerald-900 border-emerald-200 font-semibold';
+            cellClasses += 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/60 font-semibold';
           } else if (isPast) {
-            cellClasses += 'bg-slate-50/50 text-slate-300 border-transparent cursor-not-allowed';
+            cellClasses += 'bg-slate-50/50 dark:bg-slate-900/40 text-slate-300 dark:text-slate-600 border-transparent cursor-not-allowed';
           } else if (isBooked) {
             cellClasses +=
               mode === 'host'
-                ? 'bg-sky-50 text-sky-700 border-sky-200 cursor-pointer hover:border-sky-400'
+                ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60 cursor-pointer hover:border-sky-400'
                 : isValidCheckoutBoundary
-                  ? 'bg-slate-50 text-slate-600 border-dashed border-emerald-300 hover:bg-emerald-50 cursor-pointer'
-                  : 'bg-slate-100 text-slate-400 border-transparent line-through cursor-not-allowed';
+                  ? 'bg-slate-50 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 border-dashed border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 cursor-pointer'
+                  : 'bg-slate-100 dark:bg-slate-900/60 text-slate-400 dark:text-slate-600 border-transparent line-through cursor-not-allowed';
           } else if (isBlocked) {
             cellClasses +=
               mode === 'host'
-                ? 'bg-rose-50 text-rose-700 border-rose-200 cursor-pointer hover:border-rose-400'
+                ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 cursor-pointer hover:border-rose-400'
                 : isValidCheckoutBoundary
-                  ? 'bg-slate-50 text-slate-600 border-dashed border-emerald-300 hover:bg-emerald-50 cursor-pointer'
-                  : 'bg-slate-100 text-slate-400 border-transparent line-through cursor-not-allowed';
+                  ? 'bg-slate-50 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 border-dashed border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 cursor-pointer'
+                  : 'bg-slate-100 dark:bg-slate-900/60 text-slate-400 dark:text-slate-600 border-transparent line-through cursor-not-allowed';
           } else if (day.tier === 'eco_savings') {
             cellClasses +=
-              'bg-emerald-50/60 text-slate-800 border-emerald-200/70 hover:border-emerald-500 cursor-pointer';
+              'bg-emerald-50/60 dark:bg-emerald-950/40 text-slate-800 dark:text-slate-100 border-emerald-200/70 dark:border-emerald-800/50 hover:border-emerald-500 cursor-pointer';
           } else if (day.tier === 'high_demand') {
             cellClasses +=
-              'bg-amber-50/70 text-slate-800 border-amber-200/80 hover:border-amber-500 cursor-pointer';
+              'bg-amber-50/70 dark:bg-amber-950/40 text-slate-800 dark:text-slate-100 border-amber-200/80 dark:border-amber-800/50 hover:border-amber-500 cursor-pointer';
           } else {
             cellClasses +=
-              'bg-white text-slate-800 border-slate-100 hover:border-emerald-400 hover:bg-slate-50 cursor-pointer';
+              'bg-white dark:bg-slate-900/60 text-slate-800 dark:text-slate-100 border-slate-100 dark:border-slate-700 hover:border-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700/70 cursor-pointer';
           }
 
           const titleText = isPast
@@ -313,16 +313,16 @@ export default function EcoCalendar({
                     isStart || isEnd
                       ? 'text-emerald-100'
                       : isBooked && mode === 'host'
-                        ? 'text-sky-600'
+                        ? 'text-sky-600 dark:text-sky-400'
                         : isBlocked && mode === 'host'
-                          ? 'text-rose-500'
+                          ? 'text-rose-500 dark:text-rose-400'
                           : !day.isAvailable
-                            ? 'text-slate-300'
+                            ? 'text-slate-300 dark:text-slate-600'
                             : day.tier === 'eco_savings'
-                              ? 'text-emerald-700'
+                              ? 'text-emerald-700 dark:text-emerald-400'
                               : day.tier === 'high_demand'
-                                ? 'text-amber-700'
-                                : 'text-slate-500'
+                                ? 'text-amber-700 dark:text-amber-400'
+                                : 'text-slate-500 dark:text-slate-400'
                   }`}
                 >
                   {isBooked && mode === 'host'
@@ -345,7 +345,7 @@ export default function EcoCalendar({
       </div>
 
       {/* Leyenda EcoBooking */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-[10px] text-slate-500">
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-700 text-[10px] text-slate-500 dark:text-slate-400">
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-200 border border-emerald-400" />

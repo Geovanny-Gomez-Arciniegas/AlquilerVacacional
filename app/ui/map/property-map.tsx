@@ -132,25 +132,25 @@ export default function PropertyMap({
   const directionsGoogleMapsUrl = `https://www.google.com/maps/dir/?api=1&destination=${coords.lat},${coords.lng}`;
 
   return (
-    <div className="bg-white border border-slate-200/80 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+    <div className="bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700/80 rounded-3xl p-5 sm:p-6 shadow-sm space-y-4">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 dark:border-slate-700/80 pb-4">
         <div className="min-w-0">
           <div className="flex items-center gap-2 mb-1">
-            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
               <MapIcon className="w-4 h-4" />
               <span>Ubicación y Entorno</span>
             </span>
             {hasExactCoords && (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700 text-[10px] font-extrabold">
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold">
                 <CheckBadgeIcon className="w-3.5 h-3.5" />
                 Verificada
               </span>
             )}
           </div>
-          <h3 className="text-lg font-extrabold text-slate-800 truncate">
+          <h3 className="text-lg font-extrabold text-slate-800 dark:text-slate-100 truncate">
             {address ? `${address} · ${city}` : `${city}, Colombia`}
           </h3>
-          <p className="text-xs text-slate-500 mt-0.5">
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {hasExactCoords
               ? 'Explora las calles, playas y entorno real cambiando entre vista Mapa y Satélite.'
               : 'Zona aproximada del alojamiento. La dirección exacta se comparte al confirmar la reserva.'}
@@ -171,7 +171,7 @@ export default function PropertyMap({
             href={directGoogleMapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 hover:bg-slate-800 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-slate-900 dark:bg-slate-700 hover:bg-slate-800 dark:hover:bg-slate-600 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
           >
             <span>Google Maps</span>
             <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
@@ -180,7 +180,7 @@ export default function PropertyMap({
       </div>
 
       {/* Contenedor del Mapa Interactivo Moderno */}
-      <div className="relative w-full h-80 sm:h-[420px] rounded-2xl overflow-hidden border border-slate-200 shadow-inner bg-slate-100">
+      <div className="relative w-full h-80 sm:h-[420px] rounded-2xl overflow-hidden border border-slate-200 dark:border-slate-700 shadow-inner bg-slate-100 dark:bg-slate-900">
         <div ref={mapContainerRef} className="w-full h-full z-0" />
 
         {/* Controles flotantes: Mapa / Satélite + Centrar */}

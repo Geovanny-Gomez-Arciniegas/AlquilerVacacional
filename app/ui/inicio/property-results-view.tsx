@@ -37,15 +37,15 @@ export default function PropertyResultsView({
       
       {/* Barra de estado y alternancia de vista (Lista / Mapa) */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-1">
-        <div className="text-xs text-slate-500 font-semibold">
+        <div className="text-xs text-slate-500 dark:text-slate-400 font-semibold">
           {effectiveTotal > 0 && totalPages > 1 ? (
             <>
               <span>{isEn ? 'Showing ' : 'Mostrando '}</span>
-              <span className="text-slate-900 font-bold">
+              <span className="text-slate-900 dark:text-slate-100 font-bold">
                 {startItem}–{endItem}
               </span>
               <span>{isEn ? ' of ' : ' de '}</span>
-              <span className="text-slate-900 font-bold">{effectiveTotal}</span>{' '}
+              <span className="text-slate-900 dark:text-slate-100 font-bold">{effectiveTotal}</span>{' '}
               {isEn
                 ? effectiveTotal === 1
                   ? 'stay'
@@ -57,7 +57,7 @@ export default function PropertyResultsView({
           ) : (
             <>
               <span>{isEn ? 'Search results: ' : 'Resultados de la búsqueda: '}</span>
-              <span className="text-slate-900 font-bold">{effectiveTotal}</span>{' '}
+              <span className="text-slate-900 dark:text-slate-100 font-bold">{effectiveTotal}</span>{' '}
               {isEn
                 ? effectiveTotal === 1
                   ? 'stay found'
@@ -70,17 +70,17 @@ export default function PropertyResultsView({
         </div>
 
         {/* Botón Flotante / Selector de Vista */}
-        <div className="bg-slate-100 p-1 rounded-2xl flex items-center gap-1 shrink-0 self-start sm:self-auto">
+        <div className="bg-slate-100 dark:bg-slate-800 border border-transparent dark:border-slate-700 p-1 rounded-2xl flex items-center gap-1 shrink-0 self-start sm:self-auto">
           <button
             type="button"
             onClick={() => setViewMode('grid')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               viewMode === 'grid'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-500 hover:text-slate-900'
+                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            <Squares2X2Icon className="w-4 h-4 text-emerald-600" />
+            <Squares2X2Icon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>{isEn ? 'List' : 'Lista'}</span>
           </button>
 
@@ -89,11 +89,11 @@ export default function PropertyResultsView({
             onClick={() => setViewMode('map')}
             className={`flex items-center gap-2 px-3.5 py-1.5 rounded-xl text-xs font-bold transition-all cursor-pointer ${
               viewMode === 'map'
-                ? 'bg-white text-slate-900 shadow-sm'
-                : 'text-slate-500 hover:text-slate-900'
+                ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
+                : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'
             }`}
           >
-            <MapIcon className="w-4 h-4 text-emerald-600" />
+            <MapIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
             <span>{isEn ? 'Map view' : 'Ver en Mapa'}</span>
           </button>
         </div>
@@ -117,13 +117,13 @@ export default function PropertyResultsView({
           </>
         )
       ) : (
-        <div className="bg-white/80 border border-slate-100 rounded-3xl p-12 text-center max-w-md mx-auto space-y-3 shadow-sm">
-          <p className="text-slate-600 text-sm font-bold">
+        <div className="bg-white/80 dark:bg-slate-800/80 border border-slate-100 dark:border-slate-700 rounded-3xl p-12 text-center max-w-md mx-auto space-y-3 shadow-sm">
+          <p className="text-slate-600 dark:text-slate-200 text-sm font-bold">
             {isEn
               ? 'No stays matched your search.'
               : 'No encontramos alojamientos que coincidan con tu búsqueda.'}
           </p>
-          <p className="text-xs text-slate-400">
+          <p className="text-xs text-slate-400 dark:text-slate-400">
             {isEn
               ? 'Try adjusting your price range, dates, or selected amenities.'
               : 'Intenta ajustando los filtros de precio, fechas o comodidades seleccionadas.'}

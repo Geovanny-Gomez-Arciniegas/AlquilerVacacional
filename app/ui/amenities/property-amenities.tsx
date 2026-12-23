@@ -116,11 +116,11 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
 
   if (normalized.length === 0) {
     return (
-      <div className="space-y-3 pb-6 border-b border-slate-100">
-        <h3 className="text-xl font-bold text-slate-900">
+      <div className="space-y-3 pb-6 border-b border-slate-100 dark:border-slate-800">
+        <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100">
           {isEn ? 'What this place offers' : 'Lo que este lugar ofrece'}
         </h3>
-        <p className="text-sm text-slate-500">
+        <p className="text-sm text-slate-500 dark:text-slate-400">
           {isEn
             ? 'The host has not specified the amenities for this property yet.'
             : 'El anfitrión aún no ha especificado las comodidades de este alojamiento.'}
@@ -130,8 +130,8 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
   }
 
   return (
-    <div className="space-y-5 pb-8 border-b border-slate-100">
-      <h3 className="text-xl font-bold text-slate-900 tracking-tight">
+    <div className="space-y-5 pb-8 border-b border-slate-100 dark:border-slate-800">
+      <h3 className="text-xl font-bold text-slate-900 dark:text-slate-100 tracking-tight">
         {isEn ? 'What this place offers' : 'Lo que este lugar ofrece'}
       </h3>
 
@@ -140,11 +140,11 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
         {featuredPreview.map((item) => (
           <div
             key={item.id}
-            className="flex items-center gap-3.5 text-slate-800"
+            className="flex items-center gap-3.5 text-slate-800 dark:text-slate-200"
           >
             <AmenityIcon
               amenityId={item.id}
-              className="w-6 h-6 text-slate-800 shrink-0"
+              className="w-6 h-6 text-slate-800 dark:text-slate-300 shrink-0"
             />
             <span className="text-[15px] leading-snug">{item.label}</span>
           </div>
@@ -155,7 +155,7 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
           notIncludedItems.slice(0, 10 - featuredPreview.length).map((item) => (
             <div
               key={item.id}
-              className="flex items-center gap-3.5 text-slate-500"
+              className="flex items-center gap-3.5 text-slate-500 dark:text-slate-500"
             >
               <AmenityIcon
                 amenityId={item.id}
@@ -176,7 +176,7 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
             setSearchQuery('');
             setIsModalOpen(true);
           }}
-          className="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-slate-100 hover:bg-slate-200/80 border border-slate-200/80 text-sm font-bold text-slate-900 transition-colors"
+          className="inline-flex items-center justify-center px-5 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200/80 dark:hover:bg-slate-700 border border-slate-200/80 dark:border-slate-700 text-sm font-bold text-slate-900 dark:text-slate-100 transition-colors"
         >
           {isEn
             ? includedCount === 1
@@ -195,22 +195,22 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
       {/* Modal completo con categorías y buscador */}
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4 animate-in fade-in duration-150"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-sm p-4 animate-in fade-in duration-150"
           onClick={() => setIsModalOpen(false)}
           role="dialog"
           aria-modal="true"
           aria-labelledby="property-amenities-modal-title"
         >
           <div
-            className="bg-white rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden border border-slate-100"
+            className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-2xl max-h-[88vh] flex flex-col shadow-2xl overflow-hidden border border-slate-100 dark:border-slate-700"
             onClick={(e) => e.stopPropagation()}
           >
             {/* Header del modal */}
-            <div className="px-6 pt-5 pb-4 border-b border-slate-100 space-y-4 shrink-0">
+            <div className="px-6 pt-5 pb-4 border-b border-slate-100 dark:border-slate-700 space-y-4 shrink-0">
               <div className="flex items-center justify-between gap-4">
                 <h2
                   id="property-amenities-modal-title"
-                  className="text-2xl font-extrabold text-slate-900 tracking-tight"
+                  className="text-2xl font-extrabold text-slate-900 dark:text-slate-100 tracking-tight"
                 >
                   {isEn ? 'What this place offers' : 'Lo que este lugar ofrece'}
                 </h2>
@@ -218,7 +218,7 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
                   type="button"
                   onClick={() => setIsModalOpen(false)}
                   aria-label="Cerrar"
-                  className="p-2 rounded-full text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                  className="p-2 rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
                 >
                   <XMarkIcon className="w-5 h-5" />
                 </button>
@@ -226,20 +226,20 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
 
               {/* Buscador "Busca comodidades" */}
               <div className="relative">
-                <MagnifyingGlassIcon className="w-5 h-5 text-slate-600 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <MagnifyingGlassIcon className="w-5 h-5 text-slate-600 dark:text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder={isEn ? 'Search amenities' : 'Busca comodidades'}
-                  className="w-full pl-11 pr-10 py-3 bg-white border border-slate-300 rounded-full text-sm text-slate-800 placeholder:text-slate-500 focus:outline-none focus:border-slate-900 transition-colors"
+                  className="w-full pl-11 pr-10 py-3 bg-white dark:bg-slate-900/70 border border-slate-300 dark:border-slate-700 rounded-full text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-500 dark:placeholder:text-slate-400 focus:outline-none focus:border-slate-900 dark:focus:border-emerald-500 transition-colors"
                 />
                 {searchQuery && (
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
                     aria-label="Limpiar búsqueda"
-                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
                   >
                     <XMarkIcon className="w-4 h-4" />
                   </button>
@@ -252,10 +252,10 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
               {filteredSections.length > 0 ? (
                 filteredSections.map(({ category, items }) => (
                   <section key={category.id} className="space-y-1">
-                    <h3 className="text-lg font-bold text-slate-900 pb-2">
+                    <h3 className="text-lg font-bold text-slate-900 dark:text-slate-100 pb-2">
                       {category.title}
                     </h3>
-                    <div className="divide-y divide-slate-200/75">
+                    <div className="divide-y divide-slate-200/75 dark:divide-slate-700/80">
                       {items.map((item) => (
                         <div
                           key={item.id}
@@ -264,21 +264,21 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
                           <AmenityIcon
                             amenityId={item.id}
                             className={`w-6 h-6 shrink-0 mt-0.5 ${
-                              item.isNotIncluded ? 'text-slate-600' : 'text-slate-900'
+                              item.isNotIncluded ? 'text-slate-600 dark:text-slate-500' : 'text-slate-900 dark:text-slate-200'
                             }`}
                           />
                           <div className="min-w-0 flex-1">
                             <p
                               className={`text-[15px] leading-snug ${
                                 item.isNotIncluded
-                                  ? 'line-through text-slate-700'
-                                  : 'text-slate-900'
+                                  ? 'line-through text-slate-700 dark:text-slate-500'
+                                  : 'text-slate-900 dark:text-slate-100'
                               }`}
                             >
                               {item.label}
                             </p>
                             {item.subtitle && (
-                              <p className="text-sm text-slate-500 mt-0.5 leading-snug">
+                              <p className="text-sm text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
                                 {item.subtitle}
                               </p>
                             )}
@@ -290,7 +290,7 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
                 ))
               ) : (
                 <div className="py-12 text-center space-y-2">
-                  <p className="text-sm font-semibold text-slate-700">
+                  <p className="text-sm font-semibold text-slate-700 dark:text-slate-300">
                     {isEn
                       ? `No amenities matched "${searchQuery}".`
                       : `No encontramos ninguna comodidad que coincida con "${searchQuery}".`}

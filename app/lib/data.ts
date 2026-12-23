@@ -421,6 +421,68 @@ export async function fetchPropertiesPages(
   return totalPages;
 }
 
+export type ReviewEligibilityReason =
+  | 'eligible'
+  | 'not_logged_in'
+  | 'no_completed_stay'
+  | 'stay_not_finished'
+  | 'already_reviewed';
+
+export type ReviewEligibility = {
+  canReview: boolean;
+  reason: ReviewEligibilityReason;
+};
+
+export async function fetchUserReviewEligibility(
+  propertyId: string,
+  userId?: string | null
+): Promise<ReviewEligibility> {
+  noStore();
+  if (!userId || !UUID_REGEX.test(propertyId)) {
+    return { canReview: false, reason: 'not_logged_in' };
+  }
+
+  try {
+    const [bookingsRes, reviewsRes] = await Promise.all([
+      sql<{ completed_count: string; upcoming_count: string }>`
+        SELECT
+          COUNT(*) FILTER (WHERE end_date <= CURRENT_DATE)::text AS completed_count,
+          COUNT(*) FILTER (WHERE end_date > CURRENT_DATE)::text AS upcoming_count
+        FROM bookings
+        WHERE property_id = ${propertyId}
+          AND guest_id = ${userId}
+          AND status = 'confirmed'
+      `,
+      sql<{ reviews_count: string }>`
+        SELECT COUNT(*)::text AS reviews_count
+        FROM reviews
+        WHERE property_id = ${propertyId}
+          AND guest_id = ${userId}
+      `,
+    ]);
+
+    const completedCount = Number(bookingsRes.rows[0]?.completed_count || 0);
+    const upcomingCount = Number(bookingsRes.rows[0]?.upcoming_count || 0);
+    const reviewsCount = Number(reviewsRes.rows[0]?.reviews_count || 0);
+
+    if (completedCount === 0) {
+      return {
+        canReview: false,
+        reason: upcomingCount > 0 ? 'stay_not_finished' : 'no_completed_stay',
+      };
+    }
+
+    if (reviewsCount >= completedCount) {
+      return { canReview: false, reason: 'already_reviewed' };
+    }
+
+    return { canReview: true, reason: 'eligible' };
+  } catch (error) {
+    console.error('Database Error:', error);
+    return { canReview: false, reason: 'no_completed_stay' };
+  }
+}
+
 
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

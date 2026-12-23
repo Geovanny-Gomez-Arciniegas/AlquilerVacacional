@@ -4,6 +4,7 @@ import {
   fetchPropertyById,
   fetchPropertyReviews,
   fetchPropertyPricingBundle,
+  fetchUserReviewEligibility,
 } from '@/app/lib/data';
 import { buildSocialDescription, toAbsoluteUrl } from '@/app/lib/site-url';
 import { Locale, getLocalizedPropertyText, translateCategoryLabel } from '@/app/lib/i18n';
@@ -122,12 +123,14 @@ export default async function PropertyDetailView({
 }) {
   const session = await auth();
   const isLoggedIn = !!session?.user;
+  const sessionUserId = (session?.user as { id?: string } | undefined)?.id ?? null;
   const isEn = locale === 'en';
 
-  const [property, reviews, pricingBundle] = await Promise.all([
+  const [property, reviews, pricingBundle, reviewEligibility] = await Promise.all([
     getCachedProperty(id),
     fetchPropertyReviews(id),
     fetchPropertyPricingBundle(id),
+    fetchUserReviewEligibility(id, sessionUserId),
   ]);
 
   if (!property) {
@@ -172,7 +175,7 @@ export default async function PropertyDetailView({
     <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8 animate-in fade-in duration-500">
       {/* Banner de vista previa si está en borrador */}
       {isDraft && (
-        <div className="p-4 rounded-2xl bg-amber-50 border border-amber-200 text-amber-900 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200 dark:border-amber-800/60 text-amber-900 dark:text-amber-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div className="text-xs sm:text-sm">
             <strong className="font-extrabold">
               {isEn ? 'Draft preview:' : 'Vista previa de borrador:'}
@@ -203,27 +206,27 @@ export default async function PropertyDetailView({
 
       {/* Título y Header */}
       <div className="space-y-2">
-        <h1 className="text-3xl sm:text-4xl font-black text-slate-800 tracking-tight">
+        <h1 className="text-3xl sm:text-4xl font-black text-slate-800 dark:text-slate-100 tracking-tight">
           {localizedTitle}
         </h1>
-        <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-600">
+        <div className="flex flex-wrap items-center gap-4 text-sm font-medium text-slate-600 dark:text-slate-300">
           {property.rating && (
             <div className="flex items-center gap-1">
               <StarIcon className="w-5 h-5 text-amber-500" />
-              <span className="text-slate-800 font-bold">
+              <span className="text-slate-800 dark:text-slate-100 font-bold">
                 {Number(property.rating).toFixed(1)}
               </span>
             </div>
           )}
-          <span className="text-slate-300">•</span>
+          <span className="text-slate-300 dark:text-slate-600">•</span>
           <div className="flex items-center gap-1">
             <MapPinIcon className="w-4 h-4 text-emerald-500" />
-            <span className="underline decoration-slate-300 hover:decoration-slate-400 cursor-pointer">
+            <span className="underline decoration-slate-300 dark:decoration-slate-600 hover:decoration-slate-400 cursor-pointer">
               {property.city}, {property.country}
             </span>
           </div>
-          <span className="text-slate-300">•</span>
-          <span className="bg-emerald-50 text-emerald-700 px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider">
+          <span className="text-slate-300 dark:text-slate-600">•</span>
+          <span className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-transparent dark:border-emerald-800/60 px-2 py-0.5 rounded-full text-xs font-bold uppercase tracking-wider">
             {translateCategoryLabel(property.category, locale)}
           </span>
         </div>
@@ -244,14 +247,14 @@ export default async function PropertyDetailView({
         {/* Columna Izquierda (Detalles) */}
         <div className="lg:col-span-2 space-y-8">
           {/* Info del anfitrión y capacidad */}
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-100 dark:border-slate-800">
             <div className="min-w-0">
-              <h2 className="text-xl font-bold text-slate-800 leading-snug">
+              <h2 className="text-xl font-bold text-slate-800 dark:text-slate-100 leading-snug">
                 {isEn
                   ? `Entire place hosted by ${property.host_name}`
                   : `Alojamiento entero anfitrión: ${property.host_name}`}
               </h2>
-              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-slate-500 text-sm">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-2 text-slate-500 dark:text-slate-400 text-sm">
                 <span>
                   {property.max_guests} {isEn ? 'guests' : 'huéspedes'}
                 </span>
@@ -290,18 +293,18 @@ export default async function PropertyDetailView({
                     String((session?.user as any).id) === String(property.host_id)
                 )}
               />
-              <div className="w-12 h-12 sm:w-14 sm:h-14 bg-emerald-100 ring-2 ring-emerald-200/70 rounded-full flex items-center justify-center text-emerald-700 font-black text-xl shadow-inner shrink-0">
+              <div className="w-12 h-12 sm:w-14 sm:h-14 bg-emerald-100 dark:bg-emerald-950/70 ring-2 ring-emerald-200/70 dark:ring-emerald-800/60 rounded-full flex items-center justify-center text-emerald-700 dark:text-emerald-300 font-black text-xl shadow-inner shrink-0">
                 {property.host_name ? property.host_name.charAt(0).toUpperCase() : 'H'}
               </div>
             </div>
           </div>
 
           {/* Descripción */}
-          <div className="space-y-4 pb-6 border-b border-slate-100">
-            <h3 className="text-lg font-bold text-slate-800">
+          <div className="space-y-4 pb-6 border-b border-slate-100 dark:border-slate-800">
+            <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100">
               {isEn ? 'About this space' : 'Acerca de este espacio'}
             </h3>
-            <p className="text-slate-600 leading-relaxed whitespace-pre-line">
+            <p className="text-slate-600 dark:text-slate-300 leading-relaxed whitespace-pre-line">
               {localizedDescription}
             </p>
           </div>
@@ -347,6 +350,8 @@ export default async function PropertyDetailView({
         propertyId={property.id}
         reviews={reviews}
         currentRating={property.rating}
+        eligibility={reviewEligibility}
+        locale={locale}
       />
     </div>
   );
