@@ -186,6 +186,23 @@ export const AMENITY_EN_LABELS: Record<string, { label: string; subtitle?: strin
   cerradura_inteligente: { label: 'Smart lock' },
   desayuno_incluido: { label: 'Breakfast included' },
 
+  limite_huespedes: {
+    label: 'Strict nightly guest limit',
+    subtitle: 'Only guests included in the reservation are allowed',
+  },
+  prohibido_fumar: {
+    label: 'No smoking',
+    subtitle: 'Includes vaping and e-cigarettes',
+  },
+  horas_silencio: {
+    label: 'Quiet hours',
+    subtitle: 'Please respect quiet hours at night',
+  },
+  no_eventos: {
+    label: 'No parties or events',
+    subtitle: 'Parties and social gatherings are not allowed',
+  },
+
   no_camaras_seguridad: {
     label: 'Security cameras on property',
   },
@@ -203,5 +220,6 @@ export const AMENITY_CATEGORY_EN_TITLES: Record<AmenityCategoryId, string> = {
   exterior: 'Outdoor',
   estacionamiento_instalaciones: 'Parking and facilities',
   servicios: 'Services',
+  reglas_casa: 'House rules',
   no_incluidos: 'Not included',
 };
