@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { PropertyWithPrimaryImage } from '@/app/lib/definitions';
@@ -27,8 +27,12 @@ interface BookingModalProps {
 
 export default function BookingModal({ property, isOpen, onClose, isLoggedIn = false }: BookingModalProps) {
   const router = useRouter();
-  const [checkIn, setCheckIn] = useState('');
-  const [checkOut, setCheckOut] = useState('');
+  const [checkIn, setCheckIn] = useState(() =>
+    addDaysToDateString(getLocalTodayDateString(), 1)
+  );
+  const [checkOut, setCheckOut] = useState(() =>
+    addDaysToDateString(getLocalTodayDateString(), 3)
+  );
   const [guests, setGuests] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isConfirmed, setIsConfirmed] = useState(false);
@@ -38,20 +42,15 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
   const todayStr = getLocalTodayDateString();
   const minCheckOut = addDaysToDateString(checkIn || todayStr, 1);
 
-  // Pre-cargar fechas por defecto (mañana y 2 noches después)
-  useEffect(() => {
-    if (isOpen) {
-      const currentToday = getLocalTodayDateString();
-      const tomorrowStr = addDaysToDateString(currentToday, 1);
-      const dayAfterStr = addDaysToDateString(currentToday, 3);
-
-      setCheckIn(tomorrowStr);
-      setCheckOut(dayAfterStr);
-      setGuests(1);
-      setIsConfirmed(false);
-      setErrorMsg('');
-    }
-  }, [isOpen]);
+  const handleClose = () => {
+    const currentToday = getLocalTodayDateString();
+    setCheckIn(addDaysToDateString(currentToday, 1));
+    setCheckOut(addDaysToDateString(currentToday, 3));
+    setGuests(1);
+    setIsConfirmed(false);
+    setErrorMsg('');
+    onClose();
+  };
 
   const handleCheckInChange = (value: string) => {
     if (!value) {
@@ -120,7 +119,11 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
 
       await createBooking(formData);
       
-      const randCode = 'EB-' + Math.floor(100000 + Math.random() * 900000);
+      const randomNum =
+        typeof crypto !== 'undefined' && crypto.getRandomValues
+          ? 100000 + (crypto.getRandomValues(new Uint32Array(1))[0] % 900000)
+          : property.id.slice(0, 6).toUpperCase();
+      const randCode = 'EB-' + randomNum;
       setConfirmationCode(randCode);
       setIsConfirmed(true);
     } catch (err) {
@@ -145,7 +148,7 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
       {/* Backdrop */}
       <div 
         className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm transition-opacity" 
-        onClick={onClose}
+        onClick={handleClose}
       />
 
       {/* Modal Content */}
@@ -158,7 +161,7 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
             <span>Reservar Alojamiento</span>
           </h3>
           <button 
-            onClick={onClose}
+            onClick={handleClose}
             className="p-1.5 rounded-full hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 transition-colors"
           >
             <XMarkIcon className="w-5 h-5" />
@@ -334,7 +337,7 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
 
               <div className="pt-4 w-full">
                 <button
-                  onClick={onClose}
+                  onClick={handleClose}
                   className="w-full py-3 bg-slate-800 dark:bg-emerald-600 hover:bg-slate-900 dark:hover:bg-emerald-500 text-white font-bold text-sm rounded-xl transition-colors cursor-pointer"
                 >
                   Cerrar

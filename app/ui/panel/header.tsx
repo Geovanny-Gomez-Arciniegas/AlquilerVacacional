@@ -40,7 +40,6 @@ export default function Header({ user }: HeaderProps) {
 
   const loadUnreadCount = useCallback(async () => {
     if (!isLoggedIn) {
-      setUnreadCount(0);
       return;
     }
     try {
@@ -56,26 +55,32 @@ export default function Header({ user }: HeaderProps) {
 
   useEffect(() => {
     if (!isLoggedIn) {
-      setUnreadCount(0);
       return;
     }
 
-    loadUnreadCount();
+    const timer = setTimeout(() => {
+      void loadUnreadCount();
+    }, 0);
 
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadUnreadCount();
+        void loadUnreadCount();
       }
     }, 15000);
 
-    const handleUpdated = () => loadUnreadCount();
+    const handleUpdated = () => {
+      void loadUnreadCount();
+    };
     window.addEventListener('ecobooking:messages-updated', handleUpdated);
 
     return () => {
+      clearTimeout(timer);
       clearInterval(interval);
       window.removeEventListener('ecobooking:messages-updated', handleUpdated);
     };
   }, [isLoggedIn, pathname, loadUnreadCount]);
+
+  const displayedUnreadCount = isLoggedIn ? unreadCount : 0;
 
   const handleHostClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (isLoggedIn && !isHost) {
@@ -186,9 +191,9 @@ export default function Header({ user }: HeaderProps) {
               >
                 <ChatBubbleLeftRightIcon className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-emerald-600 shrink-0" />
                 <span>{isEn ? 'Messages' : 'Mensajes'}</span>
-                {unreadCount > 0 && (
+                {displayedUnreadCount > 0 && (
                   <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
-                    {unreadCount > 99 ? '99+' : unreadCount}
+                    {displayedUnreadCount > 99 ? '99+' : displayedUnreadCount}
                   </span>
                 )}
               </Link>

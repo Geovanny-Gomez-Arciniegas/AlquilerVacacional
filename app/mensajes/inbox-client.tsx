@@ -170,19 +170,24 @@ export default function InboxClient({
 
   // Carga inicial
   useEffect(() => {
-    fetchConversations(false);
+    const timer = setTimeout(() => {
+      void fetchConversations(false);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [fetchConversations]);
 
   // Cargar hilo al seleccionar conversación
   useEffect(() => {
     if (!selectedId) {
-      setMessages([]);
       return;
     }
     prevMsgCountRef.current = 0;
-    setSendFeedback(null);
-    setShowContextMobile(false);
-    fetchThread(selectedId, false);
+    const timer = setTimeout(() => {
+      setSendFeedback(null);
+      setShowContextMobile(false);
+      void fetchThread(selectedId, false);
+    }, 0);
+    return () => clearTimeout(timer);
   }, [selectedId, fetchThread]);
 
   // Polling ligero en tiempo real (pausa automáticamente cuando la pestaña está oculta)
