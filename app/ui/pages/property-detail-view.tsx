@@ -23,6 +23,8 @@ import {
 import PropertyMap from '@/app/ui/map/property-map';
 import PropertyAmenities from '@/app/ui/amenities/property-amenities';
 import PropertyBeds from '@/app/ui/beds/property-beds';
+import BedIcon from '@/app/ui/beds/bed-icon';
+import { getActiveBedItems } from '@/app/lib/beds';
 
 export const getCachedProperty = cache(async (id: string) => fetchPropertyById(id));
 
@@ -49,6 +51,7 @@ export async function buildPropertyMetadata(
   const categoryLabel = translateCategoryLabel(property.category, locale);
   const { title: localizedTitle, description: localizedDescription } =
     getLocalizedPropertyText(property, locale);
+  const activeBeds = getActiveBedItems(property.beds_config, locale);
   const hasEnglishDescription = Boolean(property.description_en?.trim());
 
   const pageTitle = `${localizedTitle} · ${property.city}`;
@@ -171,6 +174,7 @@ export default async function PropertyDetailView({
 
   const { title: localizedTitle, description: localizedDescription } =
     getLocalizedPropertyText(property, locale);
+  const activeBeds = getActiveBedItems(property.beds_config, locale);
 
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8 animate-in fade-in duration-500">
@@ -281,6 +285,18 @@ export default async function PropertyDetailView({
                       ? 'baño'
                       : 'baños'}
                 </span>
+                {activeBeds.map((bed) => (
+                  <span key={bed.id} className="inline-flex items-center gap-1.5">
+                    <span>•</span>
+                    <BedIcon
+                      kind={bed.iconKind}
+                      className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0"
+                    />
+                    <span className="text-slate-700 dark:text-slate-200 font-medium">
+                      {bed.label}
+                    </span>
+                  </span>
+                ))}
               </div>
             </div>
             <div className="flex items-center gap-3 shrink-0">
