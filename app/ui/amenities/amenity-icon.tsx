@@ -647,7 +647,47 @@ export default function AmenityIcon({
         </svg>
       );
 
-    // 12. No incluidos
+    // 12. Reglas de la casa
+    case 'limite_huespedes':
+      return (
+        <svg {...svgProps}>
+          <circle cx="12" cy="7.5" r="2.3" />
+          <path d="M8.5 16.5a3.5 3.5 0 0 1 7 0" />
+          <circle cx="6.2" cy="9.5" r="1.7" />
+          <path d="M3.5 16.5a2.8 2.8 0 0 1 4-2.5" />
+          <circle cx="17.8" cy="9.5" r="1.7" />
+          <path d="M20.5 16.5a2.8 2.8 0 0 0-4-2.5" />
+        </svg>
+      );
+
+    case 'prohibido_fumar':
+      return (
+        <svg {...svgProps}>
+          <path d="M4.5 4.5 19.5 19.5" />
+          <path d="M4 14.5h9M16 14.5h4v3h-1.5" />
+          <path d="M4 14.5v3h10.5" />
+          <path d="M16.5 11.5c0-1.2 1-1.6 1-2.8M19 11.5c0-1 .8-1.4.8-2.4" />
+        </svg>
+      );
+
+    case 'horas_silencio':
+      return (
+        <svg {...svgProps}>
+          <path d="M19.5 14.5A7.5 7.5 0 0 1 9.5 4.5a7.5 7.5 0 1 0 10 10Z" />
+        </svg>
+      );
+
+    case 'no_eventos':
+      return (
+        <svg {...svgProps}>
+          <path d="M4.5 4.5 19.5 19.5" />
+          <path d="M9 6.2a4 4 0 0 1 6.5 3.1c0 1.4-.6 2.6-1.5 3.5" />
+          <path d="M8.5 8.5c-.3.4-.5.9-.5 1.5 0 2.2 1.8 4 4 4 .5 0 1-.1 1.4-.3" />
+          <path d="M12 14v3.5c0 1-.8 1.8-1.8 1.8" />
+        </svg>
+      );
+
+    // 13. No incluidos
     case 'no_camaras_seguridad':
       return (
         <svg {...svgProps}>

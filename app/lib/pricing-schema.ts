@@ -26,7 +26,8 @@ export async function ensureDynamicPricingSchema(): Promise<void> {
           ADD COLUMN IF NOT EXISTS longitude DOUBLE PRECISION,
           ADD COLUMN IF NOT EXISTS is_published BOOLEAN NOT NULL DEFAULT TRUE,
           ADD COLUMN IF NOT EXISTS title_en VARCHAR(255),
-          ADD COLUMN IF NOT EXISTS description_en TEXT
+          ADD COLUMN IF NOT EXISTS description_en TEXT,
+          ADD COLUMN IF NOT EXISTS beds_config JSONB NOT NULL DEFAULT '{}'::jsonb
       `;
 
       await sql`

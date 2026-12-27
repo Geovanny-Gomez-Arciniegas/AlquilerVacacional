@@ -10,6 +10,7 @@ export type AmenityCategoryId =
   | 'exterior'
   | 'estacionamiento_instalaciones'
   | 'servicios'
+  | 'reglas_casa'
   | 'no_incluidos';
 
 export type AmenityDefinition = {
@@ -41,6 +42,11 @@ export const AMENITY_CATEGORIES: AmenityCategory[] = [
   { id: 'exterior', title: 'Exterior' },
   { id: 'estacionamiento_instalaciones', title: 'Estacionamiento e instalaciones' },
   { id: 'servicios', title: 'Servicios' },
+  {
+    id: 'reglas_casa',
+    title: 'Reglas de la casa',
+    description: 'Normas de convivencia y capacidad definidas por el anfitrión.',
+  },
   {
     id: 'no_incluidos',
     title: 'No incluidos',
@@ -410,6 +416,32 @@ export const AMENITIES_CATALOG: AmenityDefinition[] = [
     label: 'Desayuno incluido',
     category: 'servicios',
     aliases: ['Desayuno Incluido'],
+  },
+
+  // Reglas de la casa
+  {
+    id: 'limite_huespedes',
+    label: 'Límite estricto de huéspedes por noche',
+    subtitle: 'Solo se permiten los huéspedes incluidos en la reserva',
+    category: 'reglas_casa',
+  },
+  {
+    id: 'prohibido_fumar',
+    label: 'Prohibido fumar',
+    subtitle: 'Incluye el vapeo y los cigarrillos electrónicos',
+    category: 'reglas_casa',
+  },
+  {
+    id: 'horas_silencio',
+    label: 'Horas de silencio',
+    subtitle: 'Respetar el horario de descanso nocturno',
+    category: 'reglas_casa',
+  },
+  {
+    id: 'no_eventos',
+    label: 'No se permite realizar eventos',
+    subtitle: 'No se permiten fiestas ni reuniones sociales',
+    category: 'reglas_casa',
   },
 
   // No incluidos

@@ -39,6 +39,7 @@ export type Property = {
   bedrooms: number;
   bathrooms: number;
   amenities: string[];
+  beds_config?: Record<string, number> | null;
   rating: number;
   is_published?: boolean;
   created_at: string;

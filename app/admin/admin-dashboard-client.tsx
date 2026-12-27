@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import Image from 'next/image';
 import {
   PencilSquareIcon,
   TrashIcon,
@@ -28,6 +29,8 @@ import {
 import LocationPicker from '@/app/ui/map/location-picker';
 import AmenitiesSelector from '@/app/ui/amenities/amenities-selector';
 import { normalizeAmenityList } from '@/app/lib/amenities';
+import BedsSelector from '@/app/ui/beds/beds-selector';
+import { normalizeBedsConfig } from '@/app/lib/beds';
 import {
   ALL_COLOMBIA_DESTINATIONS,
   COLOMBIA_TOURISTIC_DESTINATIONS,
@@ -71,6 +74,7 @@ export default function AdminDashboardClient({
   const [formImage, setFormImage] = useState('');
   const [useDefaultImage, setUseDefaultImage] = useState(true);
   const [formAmenities, setFormAmenities] = useState<string[]>(['wifi', 'aire_acondicionado']);
+  const [formBedsConfig, setFormBedsConfig] = useState<Record<string, number>>({});
 
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -159,6 +163,7 @@ export default function AdminDashboardClient({
     setUseDefaultImage(false);
     setUploadedImages([]);
     setFormAmenities(normalizeAmenityList(property.amenities));
+    setFormBedsConfig(normalizeBedsConfig(property.beds_config));
     setIsModalOpen(true);
 
     try {
@@ -292,6 +297,7 @@ export default function AdminDashboardClient({
 
     uploadedImages.forEach(url => formData.append('imageUrls', url));
     formAmenities.forEach(a => formData.append('amenities', a));
+    formData.append('bedsConfig', JSON.stringify(formBedsConfig));
 
     startTransition(async () => {
       if (editingProperty) {
@@ -401,7 +407,16 @@ export default function AdminDashboardClient({
               <div key={property.id} className="bg-white rounded-3xl overflow-hidden border border-slate-100 flex flex-col justify-between shadow-sm">
                 <div>
                   <div className="relative aspect-[4/3] bg-slate-100">
-                    <img src={property.image_url} alt={property.title} className="w-full h-full object-cover" />
+                    {property.image_url && (
+                      <Image
+                        src={property.image_url}
+                        alt={property.title}
+                        fill
+                        sizes="(max-width: 768px) 100vw, (max-width: 1280px) 50vw, 25vw"
+                        className="object-cover"
+                        unoptimized
+                      />
+                    )}
                     <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
                       <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full shadow-sm">
                         {property.category}
@@ -662,6 +677,11 @@ export default function AdminDashboardClient({
                   )}
                 </div>
               </div>
+
+              <BedsSelector
+                value={formBedsConfig}
+                onChange={setFormBedsConfig}
+              />
 
               <AmenitiesSelector
                 selected={formAmenities}

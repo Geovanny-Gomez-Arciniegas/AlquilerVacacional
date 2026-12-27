@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useTransition } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -41,6 +42,8 @@ import PricingManagerModal from './pricing-manager-modal';
 import LocationPicker from '@/app/ui/map/location-picker';
 import AmenitiesSelector from '@/app/ui/amenities/amenities-selector';
 import { normalizeAmenityList } from '@/app/lib/amenities';
+import BedsSelector from '@/app/ui/beds/beds-selector';
+import { normalizeBedsConfig } from '@/app/lib/beds';
 import {
   ALL_COLOMBIA_DESTINATIONS,
   COLOMBIA_TOURISTIC_DESTINATIONS,
@@ -73,6 +76,7 @@ export type HostProperty = {
   bedrooms: number;
   bathrooms: number;
   amenities: string[];
+  beds_config?: Record<string, number> | null;
   rating: number;
   is_published?: boolean;
   description: string;
@@ -146,6 +150,7 @@ export default function DashboardClient({
   const [formImage, setFormImage] = useState('');
   const [useDefaultImage, setUseDefaultImage] = useState(true);
   const [formAmenities, setFormAmenities] = useState<string[]>(['wifi', 'aire_acondicionado']);
+  const [formBedsConfig, setFormBedsConfig] = useState<Record<string, number>>({});
 
   const [uploadedImages, setUploadedImages] = useState<string[]>([]);
   const [isUploading, setIsUploading] = useState(false);
@@ -200,6 +205,7 @@ export default function DashboardClient({
     setUploadedImages([]);
     setUseDefaultImage(true);
     setFormAmenities(['wifi', 'aire_acondicionado']);
+    setFormBedsConfig({});
     setCalendarLinkMode('independent');
     setLinkToPropertyId('');
     setFormIsPublished(false);
@@ -233,6 +239,7 @@ export default function DashboardClient({
     setUseDefaultImage(false);
     setUploadedImages([]);
     setFormAmenities(normalizeAmenityList(property.amenities));
+    setFormBedsConfig(normalizeBedsConfig(property.beds_config));
     setCalendarLinkMode('link_property');
     setLinkToPropertyId(property.id);
     setFormIsPublished(false);
@@ -297,6 +304,7 @@ export default function DashboardClient({
     setUseDefaultImage(false);
     setUploadedImages([]);
     setFormAmenities(normalizeAmenityList(property.amenities));
+    setFormBedsConfig(normalizeBedsConfig(property.beds_config));
 
     const siblingMatch = property.inventory_unit_id
       ? properties.find(
@@ -468,6 +476,7 @@ export default function DashboardClient({
     // Agregar imágenes subidas
     uploadedImages.forEach(url => formData.append('imageUrls', url));
     formAmenities.forEach(a => formData.append('amenities', a));
+    formData.append('bedsConfig', JSON.stringify(formBedsConfig));
 
     // Vinculación a calendario maestro compartido
     if (calendarLinkMode === 'link_property' && linkToPropertyId) {
@@ -703,7 +712,16 @@ export default function DashboardClient({
                 <div key={property.id} className="bg-white rounded-3xl overflow-hidden border border-slate-100 flex flex-col justify-between">
                   <div>
                     <div className="relative aspect-[16/10] bg-slate-100">
-                      <img src={property.image_url} alt={property.title} className="w-full h-full object-cover" />
+                      {property.image_url && (
+                        <Image
+                          src={property.image_url}
+                          alt={property.title}
+                          fill
+                          sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                          className="object-cover"
+                          unoptimized
+                        />
+                      )}
                       <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
                         <span className="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full shadow-sm">
                           {property.category}
@@ -1175,6 +1193,11 @@ export default function DashboardClient({
                   )}
                 </div>
               )}
+
+              <BedsSelector
+                value={formBedsConfig}
+                onChange={setFormBedsConfig}
+              />
 
               <AmenitiesSelector
                 selected={formAmenities}

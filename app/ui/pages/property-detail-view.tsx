@@ -22,6 +22,7 @@ import {
 } from '@heroicons/react/24/solid';
 import PropertyMap from '@/app/ui/map/property-map';
 import PropertyAmenities from '@/app/ui/amenities/property-amenities';
+import PropertyBeds from '@/app/ui/beds/property-beds';
 
 export const getCachedProperty = cache(async (id: string) => fetchPropertyById(id));
 
@@ -308,6 +309,9 @@ export default async function PropertyDetailView({
               {localizedDescription}
             </p>
           </div>
+
+          {/* Distribución de camas (solo muestra tipos con >= 1) */}
+          <PropertyBeds bedsConfig={property.beds_config} locale={locale} />
 
           {/* Comodidades */}
           <PropertyAmenities amenities={property.amenities || []} />
