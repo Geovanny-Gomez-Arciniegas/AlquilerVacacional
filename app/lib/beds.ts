@@ -133,8 +133,8 @@ export const BEDS_CATALOG: BedDefinition[] = [
     pluralEs: 'Camas nido sencillas',
     singularEn: 'Single trundle bed',
     pluralEn: 'Single trundle beds',
-    detailEs: 'Principal + auxiliar inferior',
-    detailEn: 'Main bed + pull-out trundle',
+    detailEs: 'Cama para 1 persona',
+    detailEn: 'Bed for 1 guest',
   },
   {
     id: 'cama_nido_doble',
@@ -144,8 +144,8 @@ export const BEDS_CATALOG: BedDefinition[] = [
     pluralEs: 'Camas nido dobles',
     singularEn: 'Double trundle bed',
     pluralEn: 'Double trundle beds',
-    detailEs: 'Doble + cama auxiliar',
-    detailEn: 'Double + pull-out trundle',
+    detailEs: 'Cama para 2 personas',
+    detailEn: 'Bed for 2 guests',
   },
   {
     id: 'camarote_sencillo',
