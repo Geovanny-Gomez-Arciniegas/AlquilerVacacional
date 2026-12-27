@@ -18,6 +18,8 @@ import {
   getLocalizedPropertyText,
   translateCategoryLabel,
 } from '@/app/lib/i18n';
+import { getActiveBedItems } from '@/app/lib/beds';
+import BedIcon from '@/app/ui/beds/bed-icon';
 import { 
   StarIcon, 
   MapPinIcon, 
@@ -41,6 +43,9 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
     (id) => !findAmenityDefinition(id)?.isNotIncluded
   );
   const featuredAmenities = getFeaturedAmenitiesForPreview(includedAmenities, 3);
+  const activeBeds = getActiveBedItems(property.beds_config, locale);
+  const visibleBeds = activeBeds.slice(0, 2);
+  const extraBedsCount = Math.max(0, activeBeds.length - visibleBeds.length);
 
   return (
     <>
@@ -95,7 +100,7 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
             </Link>
 
             {/* Capacidad y Distribución */}
-            <div className="flex flex-wrap items-center gap-3 text-xs text-slate-500 dark:text-slate-400 pt-1 font-medium">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400 pt-1 font-medium">
               <div className="flex items-center gap-1">
                 <UsersIcon className="w-3.5 h-3.5 text-slate-400 dark:text-slate-500" />
                 <span>{property.max_guests} {isEn ? 'guests' : 'huésp.'}</span>
@@ -113,6 +118,25 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
                     ? 'baño'
                     : 'baños'}
               </span>
+              {visibleBeds.length > 0 && (
+                <>
+                  <span>•</span>
+                  <span
+                    className="inline-flex items-center gap-1 text-slate-600 dark:text-slate-300"
+                    title={activeBeds.map((b) => b.label).join(', ')}
+                  >
+                    <BedIcon kind={visibleBeds[0].iconKind} className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                    <span>
+                      {visibleBeds.map((b) => b.label).join(' · ')}
+                      {extraBedsCount > 0
+                        ? isEn
+                          ? ` (+${extraBedsCount} more)`
+                          : ` (+${extraBedsCount} más)`
+                        : ''}
+                    </span>
+                  </span>
+                </>
+              )}
             </div>
 
             {/* Comodidades destacadas */}
