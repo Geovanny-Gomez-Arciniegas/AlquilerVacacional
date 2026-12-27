@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { PropertyWithPrimaryImage } from '@/app/lib/definitions';
 import { createBooking } from '@/app/lib/actions';
@@ -176,11 +177,18 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
 
               {/* Información Propiedad Rápida */}
               <div className="flex gap-4 p-3 bg-slate-50 dark:bg-slate-900/70 rounded-2xl border border-slate-100 dark:border-slate-700">
-                <img 
-                  src={property.image_url || ''} 
-                  alt={property.title}
-                  className="w-20 h-20 object-cover rounded-xl border border-slate-200 dark:border-slate-700"
-                />
+                <div className="relative w-20 h-20 rounded-xl border border-slate-200 dark:border-slate-700 overflow-hidden shrink-0 bg-slate-100 dark:bg-slate-800">
+                  {property.image_url && (
+                    <Image
+                      src={property.image_url}
+                      alt={property.title}
+                      fill
+                      sizes="80px"
+                      className="object-cover"
+                      unoptimized
+                    />
+                  )}
+                </div>
                 <div className="flex flex-col justify-center">
                   <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full w-max">
                     {property.category}

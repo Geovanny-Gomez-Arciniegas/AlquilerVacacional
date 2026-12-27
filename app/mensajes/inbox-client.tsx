@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import {
   ChatBubbleLeftRightIcon,
@@ -425,10 +426,13 @@ export default function InboxClient({
                   >
                     <div className="relative w-12 h-12 rounded-2xl overflow-hidden bg-slate-100 shrink-0 border border-slate-200/70">
                       {conv.property_image ? (
-                        <img
+                        <Image
                           src={conv.property_image}
                           alt={conv.property_title}
-                          className="w-full h-full object-cover"
+                          fill
+                          sizes="48px"
+                          className="object-cover"
+                          unoptimized
                         />
                       ) : (
                         <div className="w-full h-full flex items-center justify-center text-xs font-extrabold text-slate-400">
@@ -839,10 +843,13 @@ export default function InboxClient({
               <div className="rounded-2xl border border-slate-200 overflow-hidden bg-slate-50/50">
                 <div className="aspect-[16/10] bg-slate-200 relative">
                   {activeConversation.property_image ? (
-                    <img
+                    <Image
                       src={activeConversation.property_image}
                       alt={activeConversation.property_title}
-                      className="w-full h-full object-cover"
+                      fill
+                      sizes="320px"
+                      className="object-cover"
+                      unoptimized
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-xs font-bold text-slate-400">

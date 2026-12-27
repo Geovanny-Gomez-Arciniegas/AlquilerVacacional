@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import Image from 'next/image';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -170,13 +171,16 @@ export default function PropertyGallery({
           onTouchEnd={handleTouchEnd}
           className="relative w-full aspect-[4/3] sm:aspect-[16/10] lg:aspect-auto lg:h-[500px] bg-slate-900 overflow-hidden group"
         >
-          <img
+          <Image
             key={safeImages[activeIndex].id || activeIndex}
             src={safeImages[activeIndex].url}
             alt={`${title} - Fotografía ${activeIndex + 1} de ${total}`}
-            loading="eager"
+            fill
+            priority
+            sizes="(max-width: 1024px) 100vw, 1152px"
             onClick={() => openLightboxAt(activeIndex, 'carousel')}
-            className="w-full h-full object-cover cursor-zoom-in transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+            className="object-cover cursor-zoom-in transition-transform duration-700 ease-out group-hover:scale-[1.03]"
+            unoptimized
           />
 
           {/* Degradado sutil inferior y superior para contraste editorial */}
@@ -279,11 +283,13 @@ export default function PropertyGallery({
                       : 'opacity-65 hover:opacity-100 border border-slate-200'
                   }`}
                 >
-                  <img
+                  <Image
                     src={img.url}
                     alt={`${title} miniatura ${idx + 1}`}
-                    loading="lazy"
-                    className="w-full h-full object-cover"
+                    fill
+                    sizes="96px"
+                    className="object-cover"
+                    unoptimized
                   />
                   {isCurrent && (
                     <span className="absolute bottom-1 right-1 bg-emerald-600 text-white text-[9px] font-extrabold px-1.5 py-0.2 rounded-md shadow">
@@ -400,16 +406,19 @@ export default function PropertyGallery({
                 )}
 
                 <div className="w-full h-full flex items-center justify-center overflow-auto">
-                  <img
+                  <Image
                     key={`lb-${safeImages[activeIndex].id || activeIndex}`}
                     src={safeImages[activeIndex].url}
                     alt={`${title} - Foto ${activeIndex + 1} de ${total}`}
+                    width={1400}
+                    height={900}
                     onClick={() => setIsZoomed((z) => !z)}
-                    className={`rounded-2xl shadow-2xl transition-transform duration-300 select-none ${
+                    className={`rounded-2xl shadow-2xl transition-transform duration-300 select-none w-auto h-auto ${
                       isZoomed
                         ? 'scale-150 cursor-zoom-out max-h-[72vh] object-contain'
                         : 'max-h-[72vh] max-w-full object-contain cursor-zoom-in'
                     }`}
+                    unoptimized
                   />
                 </div>
 
@@ -448,11 +457,13 @@ export default function PropertyGallery({
                               : 'opacity-45 hover:opacity-90'
                           }`}
                         >
-                          <img
+                          <Image
                             src={img.url}
                             alt={`Miniatura ${idx + 1}`}
-                            loading="lazy"
-                            className="w-full h-full object-cover"
+                            fill
+                            sizes="80px"
+                            className="object-cover"
+                            unoptimized
                           />
                         </button>
                       );
@@ -475,11 +486,13 @@ export default function PropertyGallery({
                     }}
                     className="group relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-900 border border-white/10 focus:outline-none focus:ring-2 focus:ring-emerald-400"
                   >
-                    <img
+                    <Image
                       src={img.url}
                       alt={`${title} - Foto ${idx + 1}`}
-                      loading="lazy"
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                      fill
+                      sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+                      className="object-cover group-hover:scale-105 transition-transform duration-500"
+                      unoptimized
                     />
                     <span className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-full bg-slate-950/75 text-white text-[11px] font-bold backdrop-blur-sm">
                       {idx === 0 ? 'Portada · 1' : `Foto ${idx + 1}`}

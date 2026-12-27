@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { 
@@ -89,9 +90,12 @@ export default function Header({ user }: HeaderProps) {
         <div className="flex flex-wrap justify-between items-center gap-y-2 gap-x-3 py-2.5 sm:py-0 sm:min-h-16">
           {/* Logo y Nombre */}
           <Link href={isEn ? '/en' : '/'} className="flex items-center gap-1.5 sm:gap-2 group shrink-0">
-            <img
+            <Image
               src="/logo-horizontal.svg"
               alt="EcoBooking Logo"
+              width={180}
+              height={40}
+              priority
               className="h-7 sm:h-9 md:h-10 w-auto max-w-[140px] sm:max-w-none"
             />
           </Link>

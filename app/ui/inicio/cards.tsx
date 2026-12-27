@@ -54,10 +54,13 @@ export function CardInicio({ property, isLoggedIn = false }: CardInicioProps) {
         {/* Imagen del Alojamiento */}
         <Link href={detailHref} className="relative w-full aspect-[4/3] overflow-hidden bg-slate-100 dark:bg-slate-700 block group/img">
           {property.image_url ? (
-            <img
+            <Image
               src={property.image_url}
               alt={localizedTitle}
-              className="w-full h-full object-cover group-hover/img:scale-105 transition-transform duration-500"
+              fill
+              sizes="(max-width: 640px) 100vw, (max-width: 1024px) 50vw, 33vw"
+              className="object-cover group-hover/img:scale-105 transition-transform duration-500"
+              unoptimized
             />
           ) : (
             <div className="w-full h-full bg-slate-200 dark:bg-slate-700 flex items-center justify-center text-slate-400 dark:text-slate-400">
