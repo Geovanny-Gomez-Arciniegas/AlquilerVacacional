@@ -133,6 +133,7 @@ export async function fetchFilteredProperties(
             p.bedrooms,
             p.bathrooms,
             p.amenities,
+            p.beds_config,
             p.rating,
             u.name AS host_name,
             i.url AS image_url
@@ -202,6 +203,7 @@ export async function fetchFilteredProperties(
           p.bedrooms,
           p.bathrooms,
           p.amenities,
+          p.beds_config,
           p.rating,
           u.name AS host_name,
           i.url AS image_url
@@ -563,6 +565,7 @@ export async function fetchHostProperties(hostId: string) {
         p.bedrooms,
         p.bathrooms,
         p.amenities,
+        p.beds_config,
         p.rating,
         COALESCE(p.is_published, true) AS is_published,
         p.description,
@@ -602,6 +605,7 @@ export async function fetchAllPropertiesForAdmin() {
         p.bedrooms,
         p.bathrooms,
         p.amenities,
+        p.beds_config,
         p.rating,
         COALESCE(p.is_published, true) AS is_published,
         p.description,

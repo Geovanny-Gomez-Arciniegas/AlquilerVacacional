@@ -11,6 +11,7 @@ import {
   submitAllSiteUrlsToIndexNow,
 } from './indexnow';
 import { autoTranslatePropertyFields } from './translate';
+import { normalizeBedsConfig } from './beds';
 import { fetchPropertyPricingBundle, fetchUserReviewEligibility } from './data';
 import { calculateStayQuote } from './pricing-engine';
 import { ensureDynamicPricingSchema } from './pricing-schema';
@@ -159,6 +160,7 @@ export async function createProperty(formData: FormData, hostId: string) {
   const bedrooms = Math.max(1, Math.floor(Number(formData.get('bedrooms')) || 1));
   const bathrooms = Math.max(1, Math.floor(Number(formData.get('bathrooms')) || 1));
   const amenities = formData.getAll('amenities') as string[];
+  const bedsConfig = normalizeBedsConfig(formData.get('bedsConfig'));
   const useDefaultImage = formData.get('useDefaultImage') === 'true';
   const customImageUrl = formData.get('image') as string;
   const uploadedUrls = formData.getAll('imageUrls') as string[];
@@ -217,8 +219,8 @@ export async function createProperty(formData: FormData, hostId: string) {
     const isPublished = formData.get('isPublished') !== 'false';
 
     const insertedProperty = await sql`
-      INSERT INTO properties (host_id, title, title_en, description, description_en, city, country, address, latitude, longitude, category, price_per_night, cleaning_fee, max_guests, bedrooms, bathrooms, amenities, rating, inventory_unit_id, is_published)
-      VALUES (${hostId}, ${title}, ${titleEn}, ${description}, ${descriptionEn}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${cleaningFee}, ${capacity}, ${bedrooms}, ${bathrooms}, ${toPgTextArray(amenities)}, 5.0, ${resolvedUnitId}, ${isPublished})
+      INSERT INTO properties (host_id, title, title_en, description, description_en, city, country, address, latitude, longitude, category, price_per_night, cleaning_fee, max_guests, bedrooms, bathrooms, amenities, beds_config, rating, inventory_unit_id, is_published)
+      VALUES (${hostId}, ${title}, ${titleEn}, ${description}, ${descriptionEn}, ${city}, ${country}, ${address}, ${latitude}, ${longitude}, ${category}, ${price}, ${cleaningFee}, ${capacity}, ${bedrooms}, ${bathrooms}, ${toPgTextArray(amenities)}, ${JSON.stringify(bedsConfig)}::jsonb, 5.0, ${resolvedUnitId}, ${isPublished})
       RETURNING id
     `;
 
@@ -278,6 +280,8 @@ export async function updateProperty(id: string, formData: FormData) {
   const bedrooms = Math.max(1, Math.floor(Number(formData.get('bedrooms')) || 1));
   const bathrooms = Math.max(1, Math.floor(Number(formData.get('bathrooms')) || 1));
   const amenities = formData.getAll('amenities') as string[];
+  const hasBedsConfig = formData.has('bedsConfig');
+  const bedsConfig = hasBedsConfig ? normalizeBedsConfig(formData.get('bedsConfig')) : undefined;
   const useDefaultImage = formData.get('useDefaultImage') === 'true';
   const customImageUrl = formData.get('image') as string;
   const uploadedUrls = formData.getAll('imageUrls') as string[];
@@ -393,6 +397,7 @@ export async function updateProperty(id: string, formData: FormData) {
         bedrooms = ${bedrooms},
         bathrooms = ${bathrooms},
         amenities = ${toPgTextArray(amenities)},
+        beds_config = CASE WHEN ${hasBedsConfig} THEN ${JSON.stringify(bedsConfig ?? {})}::jsonb ELSE beds_config END,
         inventory_unit_id = ${nextUnitId},
         is_published = COALESCE(${nextIsPublished}, is_published)
       WHERE id = ${id}
