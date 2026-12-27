@@ -10,7 +10,6 @@ import {
   TrashIcon,
   BanknotesIcon,
   ChartPieIcon,
-  StarIcon,
   CalendarDaysIcon,
   MagnifyingGlassIcon,
   SparklesIcon,
@@ -22,6 +21,7 @@ import {
   DocumentTextIcon,
   GlobeAltIcon,
 } from '@heroicons/react/24/outline';
+import { StarIcon as StarSolidIcon } from '@heroicons/react/24/solid';
 import {
   createProperty,
   updateProperty,
@@ -629,13 +629,13 @@ export default function DashboardClient({
         </div>
 
         <div className="bg-white border border-slate-100 rounded-3xl p-6 shadow-sm flex items-center gap-4">
-          <div className="w-12 h-12 bg-amber-50 rounded-2xl text-amber-500 flex items-center justify-center shrink-0">
-            <StarIcon className="w-6 h-6 shrink-0" />
+          <div className="w-12 h-12 bg-amber-50 rounded-2xl text-amber-400 flex items-center justify-center shrink-0">
+            <StarSolidIcon className="w-6 h-6 shrink-0" />
           </div>
           <div className="min-w-0">
             <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider truncate">Calificación</p>
             <h3 className="text-lg sm:text-xl font-extrabold text-slate-800 mt-0.5 truncate">
-              ⭐ {stats.averageRating.toFixed(2)}
+              {stats.averageRating.toFixed(2)}
             </h3>
           </div>
         </div>

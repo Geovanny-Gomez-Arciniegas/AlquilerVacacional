@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FormattedBooking } from '@/app/lib/definitions';
@@ -125,9 +126,16 @@ export default function GuestBookingsClient({ bookings }: GuestBookingsClientPro
                 className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl p-6 shadow-sm hover:shadow-md transition-all flex flex-col md:flex-row gap-6 items-start md:items-center justify-between"
               >
                 <div className="flex gap-4 items-center">
-                  <div className="w-20 h-20 bg-slate-100 dark:bg-slate-700 rounded-2xl overflow-hidden shrink-0">
+                  <div className="relative w-20 h-20 bg-slate-100 dark:bg-slate-700 rounded-2xl overflow-hidden shrink-0">
                     {b.property_image ? (
-                      <img src={b.property_image} alt={b.property_title} className="w-full h-full object-cover" />
+                      <Image
+                        src={b.property_image}
+                        alt={b.property_title}
+                        fill
+                        sizes="80px"
+                        className="object-cover"
+                        unoptimized
+                      />
                     ) : (
                       <div className="w-full h-full flex items-center justify-center text-slate-300 dark:text-slate-500 text-xs font-bold">Eco</div>
                     )}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Image from 'next/image';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -143,11 +144,14 @@ export default function SortableImageGrid({
                   : 'border-slate-200 hover:border-slate-300'
               } ${isDragging ? 'opacity-45 scale-95' : 'opacity-100'}`}
             >
-              <img
+              <Image
                 src={url}
                 alt={`Foto ${idx + 1}`}
+                fill
+                sizes="(max-width: 640px) 50vw, 200px"
                 draggable={false}
-                className="w-full h-full object-cover pointer-events-none"
+                className="object-cover pointer-events-none"
+                unoptimized
               />
 
               {/* Gradientes sutiles superior e inferior para legibilidad de controles */}

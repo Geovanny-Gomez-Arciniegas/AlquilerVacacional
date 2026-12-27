@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useRef, useMemo } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import 'leaflet/dist/leaflet.css';
 import type * as LeafletNS from 'leaflet';
@@ -230,10 +231,13 @@ export default function ExplorationMap({ properties }: ExplorationMapProps) {
         {selectedProperty && (
           <div className="absolute bottom-5 left-4 right-4 z-[400] max-w-sm mx-auto bg-white/95 dark:bg-slate-800/95 backdrop-blur-md rounded-3xl p-4 shadow-2xl border border-slate-200 dark:border-slate-700 flex gap-4 items-center animate-in slide-in-from-bottom-4 duration-200">
             <div className="relative w-24 h-24 rounded-2xl overflow-hidden bg-slate-100 dark:bg-slate-700 shrink-0">
-              <img
-                src={selectedProperty.image_url || '/placeholder.jpg'}
+              <Image
+                src={selectedProperty.image_url || '/og-ecobooking.jpg'}
                 alt={selectedProperty.title}
-                className="w-full h-full object-cover"
+                fill
+                sizes="96px"
+                className="object-cover"
+                unoptimized
               />
               <span className="absolute top-1 left-1 bg-emerald-600 text-white text-[8px] font-extrabold px-1.5 py-0.5 rounded-md">
                 {selectedProperty.category}

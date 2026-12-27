@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { 
@@ -39,7 +40,6 @@ export default function Header({ user }: HeaderProps) {
 
   const loadUnreadCount = useCallback(async () => {
     if (!isLoggedIn) {
-      setUnreadCount(0);
       return;
     }
     try {
@@ -55,26 +55,32 @@ export default function Header({ user }: HeaderProps) {
 
   useEffect(() => {
     if (!isLoggedIn) {
-      setUnreadCount(0);
       return;
     }
 
-    loadUnreadCount();
+    const timer = setTimeout(() => {
+      void loadUnreadCount();
+    }, 0);
 
     const interval = setInterval(() => {
       if (document.visibilityState === 'visible') {
-        loadUnreadCount();
+        void loadUnreadCount();
       }
     }, 15000);
 
-    const handleUpdated = () => loadUnreadCount();
+    const handleUpdated = () => {
+      void loadUnreadCount();
+    };
     window.addEventListener('ecobooking:messages-updated', handleUpdated);
 
     return () => {
+      clearTimeout(timer);
       clearInterval(interval);
       window.removeEventListener('ecobooking:messages-updated', handleUpdated);
     };
   }, [isLoggedIn, pathname, loadUnreadCount]);
+
+  const displayedUnreadCount = isLoggedIn ? unreadCount : 0;
 
   const handleHostClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (isLoggedIn && !isHost) {
@@ -89,9 +95,12 @@ export default function Header({ user }: HeaderProps) {
         <div className="flex flex-wrap justify-between items-center gap-y-2 gap-x-3 py-2.5 sm:py-0 sm:min-h-16">
           {/* Logo y Nombre */}
           <Link href={isEn ? '/en' : '/'} className="flex items-center gap-1.5 sm:gap-2 group shrink-0">
-            <img
+            <Image
               src="/logo-horizontal.svg"
               alt="EcoBooking Logo"
+              width={180}
+              height={40}
+              priority
               className="h-7 sm:h-9 md:h-10 w-auto max-w-[140px] sm:max-w-none"
             />
           </Link>
@@ -182,9 +191,9 @@ export default function Header({ user }: HeaderProps) {
               >
                 <ChatBubbleLeftRightIcon className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-emerald-600 shrink-0" />
                 <span>{isEn ? 'Messages' : 'Mensajes'}</span>
-                {unreadCount > 0 && (
+                {displayedUnreadCount > 0 && (
                   <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-rose-500 text-white text-[10px] font-extrabold flex items-center justify-center shadow-sm">
-                    {unreadCount > 99 ? '99+' : unreadCount}
+                    {displayedUnreadCount > 99 ? '99+' : displayedUnreadCount}
                   </span>
                 )}
               </Link>
