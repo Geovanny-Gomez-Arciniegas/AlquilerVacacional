@@ -10,10 +10,11 @@ import {
   PropertyPricingInput,
 } from '@/app/lib/pricing-engine';
 import {
-  formatDateSpanish,
+  formatDateToLocal,
   getLocalTodayDateString,
   addDaysToDateString,
 } from '@/app/lib/utils';
+import { getLocalizedPropertyPath } from '@/app/lib/i18n';
 import EcoCalendar from '@/app/ui/eco-calendar';
 import {
   CheckCircleIcon,
@@ -89,6 +90,7 @@ export default function BookingWidget({
   }, [startDate, quote.nights, quote.subtotal, quote.isAvailable, todayStr, pricingConfig]);
 
   const formatDisplayPrice = formatPrice;
+  const formatDate = (d: string) => formatDateToLocal(d, isEn ? 'en-US' : 'es-ES');
 
   const handleRangeChange = (newStart: string, newEnd: string) => {
     setErrorMsg('');
@@ -103,19 +105,27 @@ export default function BookingWidget({
     e.preventDefault();
 
     if (!isLoggedIn) {
-      router.push(`/login?callbackUrl=/alojamientos/${propertyId}`);
+      router.push(
+        `/login?callbackUrl=${encodeURIComponent(getLocalizedPropertyPath(propertyId, locale))}`
+      );
       return;
     }
 
     if (!startDate || startDate < todayStr) {
-      setErrorMsg('La fecha de llegada no puede ser anterior al día de hoy.');
+      setErrorMsg(
+        isEn
+          ? 'Check-in date cannot be earlier than today.'
+          : 'La fecha de llegada no puede ser anterior al día de hoy.'
+      );
       return;
     }
 
     if (!quote.isAvailable || quote.nights <= 0) {
       setErrorMsg(
         quote.validationError ||
-          'Selecciona fechas disponibles para continuar con tu reserva.'
+          (isEn
+            ? 'Please select available dates to continue with your booking.'
+            : 'Selecciona fechas disponibles para continuar con tu reserva.')
       );
       return;
     }
@@ -155,15 +165,45 @@ export default function BookingWidget({
         <div className="w-12 h-12 bg-emerald-500 text-white rounded-full flex items-center justify-center mx-auto shadow-md">
           <CheckCircleIcon className="w-7 h-7" />
         </div>
-        <h3 className="text-xl font-bold text-emerald-900 dark:text-emerald-200">¡Reserva Confirmada!</h3>
+        <h3 className="text-xl font-bold text-emerald-900 dark:text-emerald-200">
+          {isEn ? 'Booking Confirmed!' : '¡Reserva Confirmada!'}
+        </h3>
         <p className="text-sm text-emerald-700 dark:text-emerald-300 leading-relaxed">
-          Tu estadía de <strong>{quote.nights} {quote.nights === 1 ? 'noche' : 'noches'}</strong> ha sido registrada con tarifa garantizada.
+          {isEn ? (
+            <>
+              Your stay of{' '}
+              <strong>
+                {quote.nights} {quote.nights === 1 ? 'night' : 'nights'}
+              </strong>{' '}
+              has been registered with our guaranteed direct rate.
+            </>
+          ) : (
+            <>
+              Tu estadía de{' '}
+              <strong>
+                {quote.nights} {quote.nights === 1 ? 'noche' : 'noches'}
+              </strong>{' '}
+              ha sido registrada con tarifa garantizada.
+            </>
+          )}
         </p>
         <div className="bg-white/80 dark:bg-slate-900/70 p-4 rounded-2xl border border-emerald-100 dark:border-emerald-800/50 text-left text-xs space-y-2 text-slate-700 dark:text-slate-300">
-          <div><span className="font-semibold text-slate-900 dark:text-slate-100">Llegada:</span> {formatDateSpanish(startDate)}</div>
-          <div><span className="font-semibold text-slate-900 dark:text-slate-100">Salida:</span> {formatDateSpanish(endDate)}</div>
           <div>
-            <span className="font-semibold text-slate-900 dark:text-slate-100">Total confirmado:</span>{' '}
+            <span className="font-semibold text-slate-900 dark:text-slate-100">
+              {isEn ? 'Check-in:' : 'Llegada:'}
+            </span>{' '}
+            {formatDate(startDate)}
+          </div>
+          <div>
+            <span className="font-semibold text-slate-900 dark:text-slate-100">
+              {isEn ? 'Check-out:' : 'Salida:'}
+            </span>{' '}
+            {formatDate(endDate)}
+          </div>
+          <div>
+            <span className="font-semibold text-slate-900 dark:text-slate-100">
+              {isEn ? 'Confirmed total:' : 'Total confirmado:'}
+            </span>{' '}
             {formatPrice(confirmedTotal ?? quote.totalPrice)}
           </div>
         </div>
@@ -172,13 +212,13 @@ export default function BookingWidget({
             onClick={() => router.push('/mis-reservas')}
             className="w-full py-3 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-sm shadow-sm transition-all"
           >
-            Ver mis reservas
+            {isEn ? 'View my bookings' : 'Ver mis reservas'}
           </button>
           <button
             onClick={() => setBookingSuccess(false)}
             className="text-xs text-emerald-700 dark:text-emerald-300 hover:underline font-medium pt-1"
           >
-            Realizar otra reserva
+            {isEn ? 'Make another booking' : 'Realizar otra reserva'}
           </button>
         </div>
       </div>
@@ -246,27 +286,27 @@ export default function BookingWidget({
             >
               <div className="p-3 flex-1 min-w-0">
                 <span className="block text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
-                  Llegada
+                  {isEn ? 'Check-in' : 'Llegada'}
                 </span>
                 <span className="mt-1 flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                   <CalendarDaysIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  {startDate ? formatDateSpanish(startDate) : 'Elegir fecha'}
+                  {startDate ? formatDate(startDate) : isEn ? 'Choose date' : 'Elegir fecha'}
                 </span>
               </div>
               <div className="p-3 flex-1 min-w-0">
                 <span className="block text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
-                  Salida
+                  {isEn ? 'Check-out' : 'Salida'}
                 </span>
                 <span className="mt-1 flex items-center gap-1.5 text-xs font-bold text-slate-800 dark:text-slate-100 truncate">
                   <CalendarDaysIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
-                  {endDate ? formatDateSpanish(endDate) : 'Elegir fecha'}
+                  {endDate ? formatDate(endDate) : isEn ? 'Choose date' : 'Elegir fecha'}
                 </span>
               </div>
             </button>
 
             <div className="p-3 bg-slate-50 dark:bg-slate-900/70 hover:bg-slate-100/80 dark:hover:bg-slate-900 transition-colors">
               <label className="block text-[10px] uppercase font-bold text-slate-500 dark:text-slate-400 tracking-wider">
-                Huéspedes
+                {isEn ? 'Guests' : 'Huéspedes'}
               </label>
               <select
                 value={guests}
@@ -275,7 +315,14 @@ export default function BookingWidget({
               >
                 {Array.from({ length: maxGuests }, (_, i) => i + 1).map((num) => (
                   <option key={num} value={num}>
-                    {num} {num === 1 ? 'huésped' : 'huéspedes'}
+                    {num}{' '}
+                    {isEn
+                      ? num === 1
+                        ? 'guest'
+                        : 'guests'
+                      : num === 1
+                        ? 'huésped'
+                        : 'huéspedes'}
                   </option>
                 ))}
               </select>
@@ -290,7 +337,13 @@ export default function BookingWidget({
           >
             <span className="flex items-center gap-1.5">
               <CalendarDaysIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              {showCalendar ? 'Ocultar calendario de precios' : 'Ver precios por día en el calendario'}
+              {showCalendar
+                ? isEn
+                  ? 'Hide price calendar'
+                  : 'Ocultar calendario de precios'
+                : isEn
+                  ? 'View daily prices on calendar'
+                  : 'Ver precios por día en el calendario'}
             </span>
             <ChevronDownIcon
               className={`w-4 h-4 transition-transform duration-200 ${showCalendar ? 'rotate-180' : ''}`}
@@ -312,10 +365,27 @@ export default function BookingWidget({
           {flexibleHint && (
             <div className="p-3 rounded-2xl bg-gradient-to-r from-emerald-50 to-teal-50 dark:from-emerald-950/60 dark:to-teal-950/60 border border-emerald-200/80 dark:border-emerald-800/60 flex items-center justify-between gap-2">
               <div className="text-[11px] text-emerald-900 dark:text-emerald-200 leading-snug">
-                <span className="font-extrabold">Eco-Ahorro:</span> viajando del{' '}
-                <strong>{formatDateSpanish(flexibleHint.suggestedStartDate)}</strong> al{' '}
-                <strong>{formatDateSpanish(flexibleHint.suggestedEndDate)}</strong> ahorras{' '}
-                <strong className="text-emerald-700 dark:text-emerald-300">{formatPrice(flexibleHint.savingsAmount)}</strong>.
+                {isEn ? (
+                  <>
+                    <span className="font-extrabold">Eco-Savings:</span> staying{' '}
+                    <strong>{formatDate(flexibleHint.suggestedStartDate)}</strong> to{' '}
+                    <strong>{formatDate(flexibleHint.suggestedEndDate)}</strong> saves you{' '}
+                    <strong className="text-emerald-700 dark:text-emerald-300">
+                      {formatPrice(flexibleHint.savingsAmount)}
+                    </strong>
+                    .
+                  </>
+                ) : (
+                  <>
+                    <span className="font-extrabold">Eco-Ahorro:</span> viajando del{' '}
+                    <strong>{formatDate(flexibleHint.suggestedStartDate)}</strong> al{' '}
+                    <strong>{formatDate(flexibleHint.suggestedEndDate)}</strong> ahorras{' '}
+                    <strong className="text-emerald-700 dark:text-emerald-300">
+                      {formatPrice(flexibleHint.savingsAmount)}
+                    </strong>
+                    .
+                  </>
+                )}
               </div>
               <button
                 type="button"
@@ -325,7 +395,7 @@ export default function BookingWidget({
                 }}
                 className="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-[10px] font-extrabold shrink-0 transition-colors"
               >
-                Aplicar
+                {isEn ? 'Apply' : 'Aplicar'}
               </button>
             </div>
           )}
@@ -340,7 +410,10 @@ export default function BookingWidget({
                   className="inline-flex items-center gap-1 font-semibold text-slate-700 dark:text-slate-200 hover:text-emerald-700 dark:hover:text-emerald-400 underline decoration-dotted underline-offset-4"
                 >
                   <span>
-                    {quote.nights} {quote.nights === 1 ? 'noche' : 'noches'} (ver detalle por fecha)
+                    {quote.nights}{' '}
+                    {isEn
+                      ? `${quote.nights === 1 ? 'night' : 'nights'} (view nightly breakdown)`
+                      : `${quote.nights === 1 ? 'noche' : 'noches'} (ver detalle por fecha)`}
                   </span>
                   <ChevronDownIcon
                     className={`w-3.5 h-3.5 transition-transform ${showNightBreakdown ? 'rotate-180' : ''}`}
@@ -360,7 +433,7 @@ export default function BookingWidget({
                     >
                       <div className="min-w-0">
                         <span className="font-bold text-slate-700 dark:text-slate-200">
-                          {formatDateSpanish(night.date)}
+                          {formatDate(night.date)}
                         </span>
                         <span className="text-slate-400 ml-1.5 truncate">
                           · {night.appliedRuleLabel}
@@ -376,20 +449,25 @@ export default function BookingWidget({
 
               {hasDiscount && (
                 <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-semibold">
-                  <span>{quote.discountLabels[0] || 'Descuento aplicado'}</span>
+                  <span>
+                    {quote.discountLabels[0] ||
+                      (isEn ? 'Applied discount' : 'Descuento aplicado')}
+                  </span>
                   <span>-{formatPrice(quote.discountTotal)}</span>
                 </div>
               )}
 
               {quote.cleaningFee > 0 ? (
                 <div className="flex justify-between">
-                  <span>Tarifa de aseo (pago único)</span>
+                  <span>
+                    {isEn ? 'Cleaning fee (one-time)' : 'Tarifa de aseo (pago único)'}
+                  </span>
                   <span className="font-semibold text-slate-800 dark:text-slate-100">{formatPrice(quote.cleaningFee)}</span>
                 </div>
               ) : (
                 <div className="flex justify-between text-emerald-700 dark:text-emerald-400">
-                  <span>Servicio de aseo</span>
-                  <span className="font-bold">Incluido</span>
+                  <span>{isEn ? 'Cleaning service' : 'Servicio de aseo'}</span>
+                  <span className="font-bold">{isEn ? 'Included' : 'Incluido'}</span>
                 </div>
               )}
 
@@ -407,7 +485,9 @@ export default function BookingWidget({
             </div>
           ) : (
             <div className="text-xs text-amber-700 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/50 p-2.5 rounded-xl border border-amber-200 dark:border-amber-800/60 font-medium text-center">
-              Selecciona tus fechas en el calendario para ver el desglose exacto por noche.
+              {isEn
+                ? 'Select your dates on the calendar to view the exact nightly breakdown.'
+                : 'Selecciona tus fechas en el calendario para ver el desglose exacto por noche.'}
             </div>
           )}
 
@@ -442,7 +522,13 @@ export default function BookingWidget({
           <div className="text-sm font-black text-slate-900 dark:text-slate-100 leading-tight">
             {quote.nights > 0 ? formatPrice(quote.totalPrice) : formatPrice(pricingConfig.basePrice)}
             <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 ml-1">
-              {quote.nights > 0 ? `total · ${quote.nights} ${quote.nights === 1 ? 'noche' : 'noches'}` : '/ noche'}
+              {quote.nights > 0
+                ? isEn
+                  ? `total · ${quote.nights} ${quote.nights === 1 ? 'night' : 'nights'}`
+                  : `total · ${quote.nights} ${quote.nights === 1 ? 'noche' : 'noches'}`
+                : isEn
+                  ? '/ night'
+                  : '/ noche'}
             </span>
           </div>
           <button
@@ -454,8 +540,10 @@ export default function BookingWidget({
             className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 underline truncate block"
           >
             {startDate && endDate
-              ? `${formatDateSpanish(startDate)} – ${formatDateSpanish(endDate)}`
-              : 'Elegir fechas'}
+              ? `${formatDate(startDate)} – ${formatDate(endDate)}`
+              : isEn
+                ? 'Choose dates'
+                : 'Elegir fechas'}
           </button>
         </div>
 
@@ -468,7 +556,7 @@ export default function BookingWidget({
           disabled={isSubmitting || (isLoggedIn && !quote.isAvailable)}
           className="px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white rounded-xl font-extrabold text-xs shrink-0 shadow-sm"
         >
-          {isLoggedIn ? 'Reservar' : 'Ingresar'}
+          {isLoggedIn ? (isEn ? 'Book' : 'Reservar') : isEn ? 'Sign in' : 'Ingresar'}
         </button>
       </div>
     </>

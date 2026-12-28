@@ -239,9 +239,14 @@ export default function ReviewsSection({
                     {rev.guest_name ? rev.guest_name.charAt(0).toUpperCase() : 'H'}
                   </div>
                   <div>
-                    <h5 className="font-bold text-xs text-slate-800 dark:text-slate-100">{rev.guest_name || 'Huésped'}</h5>
+                    <h5 className="font-bold text-xs text-slate-800 dark:text-slate-100">
+                      {rev.guest_name || (isEn ? 'Guest' : 'Huésped')}
+                    </h5>
                     <p className="text-[10px] text-slate-400">
-                      {new Date(rev.created_at).toLocaleDateString('es-ES', { month: 'short', year: 'numeric' })}
+                      {new Date(rev.created_at).toLocaleDateString(isEn ? 'en-US' : 'es-ES', {
+                        month: 'short',
+                        year: 'numeric',
+                      })}
                     </p>
                   </div>
                 </div>

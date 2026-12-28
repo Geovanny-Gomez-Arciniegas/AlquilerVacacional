@@ -31,6 +31,8 @@ import AmenitiesSelector from '@/app/ui/amenities/amenities-selector';
 import { normalizeAmenityList } from '@/app/lib/amenities';
 import BedsSelector from '@/app/ui/beds/beds-selector';
 import { normalizeBedsConfig } from '@/app/lib/beds';
+import { useCurrency } from '@/app/ui/currency-context';
+import { translateCategoryLabel } from '@/app/lib/i18n';
 import {
   ALL_COLOMBIA_DESTINATIONS,
   COLOMBIA_TOURISTIC_DESTINATIONS,
@@ -51,6 +53,8 @@ export default function AdminDashboardClient({
   const [selectedCategoryFilter, setSelectedCategoryFilter] = useState<string>('todos');
   const [searchQuery, setSearchQuery] = useState('');
   const [isPending, startTransition] = useTransition();
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -265,7 +269,10 @@ export default function AdminDashboardClient({
 
   const handleDelete = (id: string) => {
     // Confirmation before destroying records. This satisfies the Accidental Data Loss Prevention requirements for UI flows.
-    if (confirm('⚠️ ATENCIÓN: ¿Estás seguro de que deseas eliminar este alojamiento permanentemente? Esta acción no se puede deshacer.')) {
+    const msg = isEn
+      ? '⚠️ WARNING: Are you sure you want to permanently delete this property? This action cannot be undone.'
+      : '⚠️ ATENCIÓN: ¿Estás seguro de que deseas eliminar este alojamiento permanentemente? Esta acción no se puede deshacer.';
+    if (confirm(msg)) {
       startTransition(async () => {
         await deleteProperty(id);
       });
@@ -332,13 +339,15 @@ export default function AdminDashboardClient({
           <div className="space-y-2">
             <div className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-widest text-rose-400">
               <ShieldCheckIcon className="w-4 h-4 shrink-0" />
-              <span>Gestión Global</span>
+              <span>{isEn ? 'Global Management' : 'Gestión Global'}</span>
             </div>
             <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
-              Todos los Alojamientos
+              {isEn ? 'All Properties' : 'Todos los Alojamientos'}
             </h1>
             <p className="text-xs sm:text-sm text-slate-400 font-light max-w-xl">
-              Aquí puedes ver, editar y eliminar cualquier alojamiento registrado en el sistema.
+              {isEn
+                ? 'View, edit, and manage every property registered in the platform.'
+                : 'Aquí puedes ver, editar y eliminar cualquier alojamiento registrado en el sistema.'}
             </p>
           </div>
           <div className="flex flex-col items-start md:items-end gap-2">
@@ -349,7 +358,15 @@ export default function AdminDashboardClient({
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-xs font-semibold text-white transition disabled:opacity-60"
             >
               <GlobeAltIcon className={`w-4 h-4 ${isSyncingIndexNow ? 'animate-spin' : ''}`} />
-              <span>{isSyncingIndexNow ? 'Enviando a IndexNow...' : 'Sincronizar IndexNow (Bing)'}</span>
+              <span>
+                {isSyncingIndexNow
+                  ? isEn
+                    ? 'Submitting to IndexNow...'
+                    : 'Enviando a IndexNow...'
+                  : isEn
+                    ? 'Sync IndexNow (Bing)'
+                    : 'Sincronizar IndexNow (Bing)'}
+              </span>
             </button>
             {indexNowFeedback && (
               <p
@@ -369,33 +386,37 @@ export default function AdminDashboardClient({
       </div>
 
       <div className="space-y-6">
-        <div className="bg-white border border-slate-100 p-4 rounded-2xl flex flex-col md:flex-row gap-4 justify-between">
+        <div className="bg-white dark:bg-slate-800 border border-slate-100 dark:border-slate-700 p-4 rounded-2xl flex flex-col md:flex-row gap-4 justify-between">
           <div className="relative flex-1 flex items-center">
             <MagnifyingGlassIcon className="absolute left-3 w-4 h-4 text-slate-400 pointer-events-none" />
             <input
               type="text"
-              placeholder="Buscar por nombre, ciudad o anfitrión..."
+              placeholder={
+                isEn
+                  ? 'Search by title, city, or host...'
+                  : 'Buscar por nombre, ciudad o anfitrión...'
+              }
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-100 rounded-xl text-xs focus:outline-none focus:border-rose-300"
+              className="w-full pl-9 pr-4 py-2 bg-slate-50 dark:bg-slate-900/70 border border-slate-100 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-rose-300"
             />
           </div>
           <div className="flex items-center gap-2 overflow-x-auto py-1 scrollbar-none">
             <button
               onClick={() => setSelectedCategoryFilter('todos')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${selectedCategoryFilter === 'todos' ? 'bg-rose-50 text-rose-700' : 'text-slate-500'
+              className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${selectedCategoryFilter === 'todos' ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'
                 }`}
             >
-              Todos
+              {isEn ? 'All' : 'Todos'}
             </button>
             {CATEGORIES.map((cat) => (
               <button
                 key={cat}
                 onClick={() => setSelectedCategoryFilter(cat)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${selectedCategoryFilter === cat ? 'bg-rose-50 text-rose-700' : 'text-slate-500'
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold whitespace-nowrap ${selectedCategoryFilter === cat ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300' : 'text-slate-500 dark:text-slate-400'
                   }`}
               >
-                {cat}
+                {translateCategoryLabel(cat, locale)}
               </button>
             ))}
           </div>
@@ -404,9 +425,9 @@ export default function AdminDashboardClient({
         {filteredProperties.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {filteredProperties.map((property) => (
-              <div key={property.id} className="bg-white rounded-3xl overflow-hidden border border-slate-100 flex flex-col justify-between shadow-sm">
+              <div key={property.id} className="bg-white dark:bg-slate-800 rounded-3xl overflow-hidden border border-slate-100 dark:border-slate-700 flex flex-col justify-between shadow-sm">
                 <div>
-                  <div className="relative aspect-[4/3] bg-slate-100">
+                  <div className="relative aspect-[4/3] bg-slate-100 dark:bg-slate-900">
                     {property.image_url && (
                       <Image
                         src={property.image_url}
@@ -419,31 +440,35 @@ export default function AdminDashboardClient({
                     )}
                     <div className="absolute top-3 left-3 flex flex-wrap items-center gap-1.5">
                       <span className="text-[10px] font-bold text-rose-700 bg-rose-50 px-2.5 py-0.5 rounded-full shadow-sm">
-                        {property.category}
+                        {translateCategoryLabel(property.category, locale)}
                       </span>
                       {property.is_published === false && (
                         <span className="inline-flex items-center gap-1 text-[10px] font-extrabold text-amber-800 bg-amber-100/95 border border-amber-300 px-2.5 py-0.5 rounded-full shadow-sm">
                           <DocumentTextIcon className="w-3 h-3 shrink-0" />
-                          Borrador
+                          {isEn ? 'Draft' : 'Borrador'}
                         </span>
                       )}
                     </div>
                     <span className="absolute bottom-3 left-3 text-[10px] font-bold text-slate-700 bg-white/90 backdrop-blur-sm px-2.5 py-0.5 rounded-full shadow-sm truncate max-w-[80%]">
-                      👤 {property.host_name || 'Desconocido'}
+                      👤 {property.host_name || (isEn ? 'Unknown' : 'Desconocido')}
                     </span>
                   </div>
                   <div className="p-4 space-y-2">
-                    <h3 className="text-sm font-extrabold text-slate-800 line-clamp-1">{property.title}</h3>
+                    <h3 className="text-sm font-extrabold text-slate-800 dark:text-slate-100 line-clamp-1">
+                      {isEn && property.title_en?.trim() ? property.title_en : property.title}
+                    </h3>
                     <p className="text-xs text-slate-400 font-medium truncate">📍 {property.city}</p>
                     <p className="text-[10px] text-slate-400 mt-2 truncate">
-                      👥 Max {property.max_guests} • 🛏️ {property.bedrooms} hab • 🚿 {property.bathrooms} bañ
+                      👥 Max {property.max_guests} • 🛏️ {property.bedrooms} {isEn ? 'bd' : 'hab'} • 🚿 {property.bathrooms} {isEn ? 'ba' : 'bañ'}
                     </p>
                   </div>
                 </div>
-                <div className="p-4 border-t border-slate-50 bg-slate-50/50 flex items-center justify-between">
+                <div className="p-4 border-t border-slate-50 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/40 flex items-center justify-between">
                   <div>
-                    <span className="text-[9px] uppercase font-bold text-slate-400">Precio / Noche</span>
-                    <div className="text-sm font-extrabold text-slate-800">{formatPrice(property.price_per_night)}</div>
+                    <span className="text-[9px] uppercase font-bold text-slate-400">
+                      {isEn ? 'Price / Night' : 'Precio / Noche'}
+                    </span>
+                    <div className="text-sm font-extrabold text-slate-800 dark:text-slate-100">{formatPrice(property.price_per_night)}</div>
                   </div>
                   <div className="flex gap-2">
                     {property.is_published === false && (
@@ -454,11 +479,11 @@ export default function AdminDashboardClient({
                             await togglePropertyPublish(property.id, true);
                           })
                         }
-                        title="Publicar alojamiento"
+                        title={isEn ? 'Publish property' : 'Publicar alojamiento'}
                         className="px-2.5 py-2 border border-emerald-500 bg-emerald-500 hover:bg-emerald-600 rounded-lg text-white text-[11px] font-bold inline-flex items-center gap-1 transition-colors"
                       >
                         <GlobeAltIcon className="w-3.5 h-3.5" />
-                        <span>Publicar</span>
+                        <span>{isEn ? 'Publish' : 'Publicar'}</span>
                       </button>
                     )}
                     <button onClick={() => handleOpenEdit(property)} className="p-2 border border-slate-200 rounded-lg text-slate-500 hover:bg-slate-100 transition-colors">
@@ -482,24 +507,32 @@ export default function AdminDashboardClient({
       {/* Modal Form for Editing */}
       {isModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-sm p-4">
-          <div className="bg-white rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+          <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden border border-transparent dark:border-slate-700">
             <div className="px-6 py-4 bg-slate-900 text-white flex justify-between items-center">
-              <h3 className="text-base font-extrabold">Editar Alojamiento (Admin)</h3>
+              <h3 className="text-base font-extrabold">
+                {isEn ? 'Edit Property (Admin)' : 'Editar Alojamiento (Admin)'}
+              </h3>
               <button onClick={() => setIsModalOpen(false)} className="text-slate-400 hover:text-white">✕</button>
             </div>
             <form onSubmit={handleSaveProperty} className="overflow-y-auto p-6 space-y-6">
-              <div className="bg-rose-50 border border-rose-100 p-3 rounded-xl">
-                 <p className="text-[10px] font-bold text-rose-700 uppercase tracking-wider">Modificando Alojamiento de:</p>
-                 <p className="text-xs text-rose-900 font-extrabold mt-0.5">{editingProperty?.host_name}</p>
+              <div className="bg-rose-50 dark:bg-rose-950/60 border border-rose-100 dark:border-rose-800 p-3 rounded-xl">
+                 <p className="text-[10px] font-bold text-rose-700 dark:text-rose-300 uppercase tracking-wider">
+                   {isEn ? 'Editing Property Owned By:' : 'Modificando Alojamiento de:'}
+                 </p>
+                 <p className="text-xs text-rose-900 dark:text-rose-100 font-extrabold mt-0.5">{editingProperty?.host_name}</p>
               </div>
               <div className="space-y-4">
-                <label className="block text-xs font-bold text-slate-600">Nombre *</label>
-                <input required value={formName} onChange={e => setFormName(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs" />
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+                  {isEn ? 'Title (Spanish) *' : 'Nombre *'}
+                </label>
+                <input required value={formName} onChange={e => setFormName(e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border dark:border-slate-700 rounded-xl text-xs" />
 
                 <div>
                   <div className="flex items-center justify-between gap-2">
-                    <label className="block text-xs font-bold text-slate-500">
-                      Título en inglés (EN — se traduce automáticamente si se deja vacío)
+                    <label className="block text-xs font-bold text-slate-500 dark:text-slate-400">
+                      {isEn
+                        ? 'English Title (EN — auto-translated if left blank)'
+                        : 'Título en inglés (EN — se traduce automáticamente si se deja vacío)'}
                     </label>
                     <button
                       type="button"
@@ -507,35 +540,53 @@ export default function AdminDashboardClient({
                       disabled={isTranslating || (!formName.trim() && !formDescription.trim())}
                       className="text-[11px] font-bold text-emerald-600 hover:text-emerald-700 disabled:opacity-50 cursor-pointer shrink-0"
                     >
-                      {isTranslating ? 'Traduciendo...' : 'Traducir con Google'}
+                      {isTranslating
+                        ? isEn
+                          ? 'Translating...'
+                          : 'Traduciendo...'
+                        : isEn
+                          ? 'Translate with Google'
+                          : 'Traducir con Google'}
                     </button>
                   </div>
                   <input
                     value={formNameEn}
                     onChange={e => setFormNameEn(e.target.value)}
-                    placeholder="Ej: Oceanfront Suite with Private Jacuzzi..."
-                    className="mt-1 w-full px-3 py-2 border rounded-xl text-xs"
+                    placeholder="E.g. Oceanfront Suite with Private Jacuzzi..."
+                    className="mt-1 w-full px-3 py-2 bg-white dark:bg-slate-900 border dark:border-slate-700 rounded-xl text-xs"
                   />
                 </div>
 
                 <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-600">Categoría *</label>
-                    <select value={formCategory} onChange={e => setFormCategory(e.target.value as any)} className="w-full px-3 py-2 border rounded-xl text-xs">
-                      {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+                      {isEn ? 'Category *' : 'Categoría *'}
+                    </label>
+                    <select value={formCategory} onChange={e => setFormCategory(e.target.value as any)} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border dark:border-slate-700 rounded-xl text-xs">
+                      {CATEGORIES.map(c => (
+                        <option key={c} value={c}>
+                          {translateCategoryLabel(c, locale)}
+                        </option>
+                      ))}
                     </select>
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-600">Ciudad / Pueblo *</label>
+                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+                      {isEn ? 'City / Town *' : 'Ciudad / Pueblo *'}
+                    </label>
                     <select
                       required
                       value={formLocation}
                       onChange={e => setFormLocation(e.target.value)}
-                      className="w-full px-3 py-2 bg-white border rounded-xl text-xs"
+                      className="w-full px-3 py-2 bg-white dark:bg-slate-900 border dark:border-slate-700 rounded-xl text-xs"
                     >
-                      <option value="">-- Selecciona un destino --</option>
+                      <option value="">
+                        {isEn ? '-- Select a destination --' : '-- Selecciona un destino --'}
+                      </option>
                       {formLocation && !ALL_COLOMBIA_DESTINATIONS.includes(formLocation) && (
-                        <option value={formLocation}>{formLocation} (actual)</option>
+                        <option value={formLocation}>
+                          {formLocation} ({isEn ? 'current' : 'actual'})
+                        </option>
                       )}
                       {COLOMBIA_TOURISTIC_DESTINATIONS.map((group) => (
                         <optgroup key={group.region} label={group.region}>
@@ -550,19 +601,27 @@ export default function AdminDashboardClient({
                   </div>
                 </div>
 
-                <label className="block text-xs font-bold text-slate-600">Descripción *</label>
-                <textarea required rows={3} value={formDescription} onChange={e => setFormDescription(e.target.value)} className="w-full px-3 py-2 border rounded-xl text-xs" />
+                <label className="block text-xs font-bold text-slate-600 dark:text-slate-300">
+                  {isEn ? 'Description (Spanish) *' : 'Descripción *'}
+                </label>
+                <textarea required rows={3} value={formDescription} onChange={e => setFormDescription(e.target.value)} className="w-full px-3 py-2 bg-white dark:bg-slate-900 border dark:border-slate-700 rounded-xl text-xs" />
 
                 <div>
-                  <label className="block text-xs font-bold text-slate-500">
-                    Descripción en inglés (EN — se traduce automáticamente si se deja vacía)
+                  <label className="block text-xs font-bold text-slate-500 dark:text-slate-400">
+                    {isEn
+                      ? 'English Description (EN — auto-translated if left blank)'
+                      : 'Descripción en inglés (EN — se traduce automáticamente si se deja vacía)'}
                   </label>
                   <textarea
                     rows={3}
                     value={formDescriptionEn}
                     onChange={e => setFormDescriptionEn(e.target.value)}
-                    placeholder="Si la dejas vacía, se traducirá automáticamente al guardar..."
-                    className="mt-1 w-full px-3 py-2 border rounded-xl text-xs"
+                    placeholder={
+                      isEn
+                        ? 'If left blank, it will be translated automatically on save...'
+                        : 'Si la dejas vacía, se traducirá automáticamente al guardar...'
+                    }
+                    className="mt-1 w-full px-3 py-2 bg-white dark:bg-slate-900 border dark:border-slate-700 rounded-xl text-xs"
                   />
                 </div>
 
@@ -583,12 +642,14 @@ export default function AdminDashboardClient({
               <div className="space-y-4">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 mb-1">Precio / Noche *</label>
+                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      {isEn ? 'Price / Night (COP) *' : 'Precio / Noche *'}
+                    </label>
                     <PricePerNightInput value={formPrice} onChange={setFormPrice} />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 mb-1">
-                      Tarifa de aseo (pago único)
+                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      {isEn ? 'Cleaning fee (one-time)' : 'Tarifa de aseo (pago único)'}
                     </label>
                     <input
                       type="text"
@@ -599,22 +660,28 @@ export default function AdminDashboardClient({
                         const digits = e.target.value.replace(/\D/g, '');
                         setFormCleaningFee(digits ? Number(digits) : 0);
                       }}
-                      placeholder="0 (Incluido)"
-                      className="w-full px-3 py-2.5 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800"
+                      placeholder={isEn ? '0 (Included)' : '0 (Incluido)'}
+                      className="w-full px-3 py-2.5 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs font-semibold text-slate-800 dark:text-slate-100"
                     />
                   </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 mb-1">Huéspedes *</label>
+                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      {isEn ? 'Guests *' : 'Huéspedes *'}
+                    </label>
                     <GuestCountInput value={formCapacity} onChange={setFormCapacity} />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 mb-1">Habitaciones *</label>
+                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      {isEn ? 'Bedrooms *' : 'Habitaciones *'}
+                    </label>
                     <BedroomCountInput value={formBedrooms} onChange={setFormBedrooms} />
                   </div>
                   <div>
-                    <label className="block text-xs font-bold text-slate-600 mb-1">Baños *</label>
+                    <label className="block text-xs font-bold text-slate-600 dark:text-slate-300 mb-1">
+                      {isEn ? 'Bathrooms *' : 'Baños *'}
+                    </label>
                     <BathroomCountInput value={formBathrooms} onChange={setFormBathrooms} />
                   </div>
                 </div>
@@ -622,8 +689,10 @@ export default function AdminDashboardClient({
 
               {/* Imágenes */}
               <div className="space-y-3">
-                <label className="block text-xs font-bold text-slate-700">Imágenes del Alojamiento</label>
-                <div className="border-2 border-dashed border-slate-200 hover:border-rose-500/50 rounded-2xl p-4 bg-slate-50/50 text-center transition-colors">
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  {isEn ? 'Property Photos' : 'Imágenes del Alojamiento'}
+                </label>
+                <div className="border-2 border-dashed border-slate-200 dark:border-slate-700 hover:border-rose-500/50 rounded-2xl p-4 bg-slate-50/50 dark:bg-slate-900/50 text-center transition-colors">
                   <input
                     type="file"
                     id="file-upload-admin"
@@ -637,8 +706,14 @@ export default function AdminDashboardClient({
                       <ArrowUpTrayIcon className="w-5 h-5" />
                     </div>
                     <div>
-                      <span className="text-xs font-bold text-slate-800 hover:underline">Haz clic para subir fotos reales</span>
-                      <span className="text-[10px] text-slate-400 block mt-0.5">Se optimizan y convierten a WebP automáticamente</span>
+                      <span className="text-xs font-bold text-slate-800 dark:text-slate-100 hover:underline">
+                        {isEn ? 'Click to upload real photos' : 'Haz clic para subir fotos reales'}
+                      </span>
+                      <span className="text-[10px] text-slate-400 block mt-0.5">
+                        {isEn
+                          ? 'Automatically optimized and converted to WebP'
+                          : 'Se optimizan y convierten a WebP automáticamente'}
+                      </span>
                     </div>
                   </label>
                 </div>
@@ -646,7 +721,9 @@ export default function AdminDashboardClient({
                 {isUploading && (
                   <div className="p-3 bg-rose-50 border border-rose-100 rounded-xl flex items-center gap-2 text-xs font-semibold text-rose-800">
                     <div className="w-4 h-4 border-2 border-rose-600 border-t-transparent rounded-full animate-spin" />
-                    <span>Optimizando y subiendo imágenes...</span>
+                    <span>
+                      {isEn ? 'Optimizing and uploading photos...' : 'Optimizando y subiendo imágenes...'}
+                    </span>
                   </div>
                 )}
 
@@ -663,17 +740,19 @@ export default function AdminDashboardClient({
                   accent="rose"
                 />
 
-                <div className="pt-2 border-t border-slate-100">
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-700">
                   <div className="flex gap-4 mb-2">
-                    <label className="text-xs flex items-center gap-1.5 font-medium text-slate-600 cursor-pointer">
-                      <input type="radio" checked={useDefaultImage} onChange={() => setUseDefaultImage(true)} /> Usar predeterminada
+                    <label className="text-xs flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <input type="radio" checked={useDefaultImage} onChange={() => setUseDefaultImage(true)} />{' '}
+                      {isEn ? 'Use default image' : 'Usar predeterminada'}
                     </label>
-                    <label className="text-xs flex items-center gap-1.5 font-medium text-slate-600 cursor-pointer">
-                      <input type="radio" checked={!useDefaultImage && uploadedImages.length === 0} onChange={() => setUseDefaultImage(false)} /> URL Externa
+                    <label className="text-xs flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <input type="radio" checked={!useDefaultImage && uploadedImages.length === 0} onChange={() => setUseDefaultImage(false)} />{' '}
+                      {isEn ? 'External URL' : 'URL Externa'}
                     </label>
                   </div>
                   {!useDefaultImage && uploadedImages.length === 0 && (
-                    <input value={formImage} onChange={e => setFormImage(e.target.value)} placeholder="https://..." className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs" />
+                    <input value={formImage} onChange={e => setFormImage(e.target.value)} placeholder="https://..." className="w-full px-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs" />
                   )}
                 </div>
               </div>
@@ -690,8 +769,12 @@ export default function AdminDashboardClient({
               />
 
               <div className="flex justify-end gap-3 pt-4">
-                <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 border rounded-xl text-xs">Cancelar</button>
-                <button type="submit" disabled={isPending} className="px-5 py-2 bg-rose-500 text-white rounded-xl text-xs font-bold uppercase">{isPending ? 'Guardando...' : 'Guardar'}</button>
+                <button type="button" onClick={() => setIsModalOpen(false)} className="px-4 py-2 border dark:border-slate-700 rounded-xl text-xs">
+                  {isEn ? 'Cancel' : 'Cancelar'}
+                </button>
+                <button type="submit" disabled={isPending} className="px-5 py-2 bg-rose-500 text-white rounded-xl text-xs font-bold uppercase">
+                  {isPending ? (isEn ? 'Saving...' : 'Guardando...') : isEn ? 'Save' : 'Guardar'}
+                </button>
               </div>
             </form>
           </div>

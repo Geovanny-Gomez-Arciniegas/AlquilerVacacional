@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline';
 import {
   findAmenityDefinition,
@@ -30,22 +30,25 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
   const { locale } = useCurrency();
   const isEn = locale === 'en';
 
-  const getLocalizedItem = (item: { id: string; label: string; subtitle?: string; isNotIncluded?: boolean }) => {
-    if (!isEn) return item;
-    const enItem = AMENITY_EN_LABELS[item.id];
-    if (!enItem) return item;
-    return {
-      ...item,
-      label: enItem.label,
-      subtitle: enItem.subtitle ?? item.subtitle,
-    };
-  };
+  const getLocalizedItem = useCallback(
+    (item: { id: string; label: string; subtitle?: string; isNotIncluded?: boolean }) => {
+      if (!isEn) return item;
+      const enItem = AMENITY_EN_LABELS[item.id];
+      if (!enItem) return item;
+      return {
+        ...item,
+        label: enItem.label,
+        subtitle: enItem.subtitle ?? item.subtitle,
+      };
+    },
+    [isEn]
+  );
 
   const normalized = useMemo(() => normalizeAmenityList(amenities), [amenities]);
 
   const featuredPreview = useMemo(
     () => getFeaturedAmenitiesForPreview(normalized, 10).map(getLocalizedItem),
-    [normalized, isEn]
+    [normalized, getLocalizedItem]
   );
 
   const groupedSections = useMemo(
@@ -59,7 +62,7 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
         },
         items: section.items.map(getLocalizedItem),
       })),
-    [normalized, isEn]
+    [normalized, isEn, getLocalizedItem]
   );
 
   const includedCount = useMemo(
@@ -217,7 +220,7 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
                 <button
                   type="button"
                   onClick={() => setIsModalOpen(false)}
-                  aria-label="Cerrar"
+                  aria-label={isEn ? 'Close' : 'Cerrar'}
                   className="p-2 rounded-full text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
                 >
                   <XMarkIcon className="w-5 h-5" />
@@ -238,7 +241,7 @@ export default function PropertyAmenities({ amenities }: PropertyAmenitiesProps)
                   <button
                     type="button"
                     onClick={() => setSearchQuery('')}
-                    aria-label="Limpiar búsqueda"
+                    aria-label={isEn ? 'Clear search' : 'Limpiar búsqueda'}
                     className="absolute right-3 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-700"
                   >
                     <XMarkIcon className="w-4 h-4" />

@@ -15,6 +15,8 @@ import {
   normalizeAmenityList,
 } from '@/app/lib/amenities';
 import AmenityIcon from './amenity-icon';
+import { useCurrency } from '@/app/ui/currency-context';
+import { AMENITY_CATEGORY_EN_TITLES, AMENITY_EN_LABELS } from '@/app/lib/i18n';
 
 interface AmenitiesSelectorProps {
   selected: string[];
@@ -38,6 +40,8 @@ export default function AmenitiesSelector({
   const [searchTerm, setSearchTerm] = useState('');
   const [activeCategory, setActiveCategory] = useState<'all' | 'selected' | AmenityCategoryId>('all');
   const [collapsedCategories, setCollapsedCategories] = useState<Record<string, boolean>>({});
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
 
   const normalizedSelected = useMemo(() => normalizeAmenityList(selected), [selected]);
   const selectedSet = useMemo(() => new Set(normalizedSelected), [normalizedSelected]);
@@ -81,8 +85,10 @@ export default function AmenitiesSelector({
         if (item.category !== category.id) return false;
         if (activeCategory === 'selected' && !selectedSet.has(item.id)) return false;
         if (!query) return true;
+        const enInfo = AMENITY_EN_LABELS[item.id];
+        const catEn = AMENITY_CATEGORY_EN_TITLES[category.id] || '';
         const haystack = normalizeSearch(
-          `${item.label} ${item.subtitle || ''} ${category.title} ${(item.aliases || []).join(' ')}`
+          `${item.label} ${item.subtitle || ''} ${enInfo?.label || ''} ${enInfo?.subtitle || ''} ${category.title} ${catEn} ${(item.aliases || []).join(' ')}`
         );
         return haystack.includes(query);
       });
@@ -134,15 +140,24 @@ export default function AmenitiesSelector({
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
           <label className="block text-xs font-extrabold text-slate-800">
-            Lo que este lugar ofrece (Comodidades e íconos)
+            {isEn ? 'What this place offers (Amenities & icons)' : 'Lo que este lugar ofrece (Comodidades e íconos)'}
           </label>
           <p className="text-[11px] text-slate-500 mt-0.5">
-            Selecciona los servicios y elementos disponibles para mostrarlos con íconos claros al huésped.
+            {isEn
+              ? 'Select available amenities and house rules to display them with clear icons to guests.'
+              : 'Selecciona los servicios y elementos disponibles para mostrarlos con íconos claros al huésped.'}
           </p>
         </div>
         <div className="flex items-center gap-2">
           <span className={`px-2.5 py-1 rounded-full text-[11px] font-extrabold ${badgeCountClasses}`}>
-            {includedCount} {includedCount === 1 ? 'servicio' : 'servicios'}
+            {includedCount}{' '}
+            {isEn
+              ? includedCount === 1
+                ? 'amenity'
+                : 'amenities'
+              : includedCount === 1
+                ? 'servicio'
+                : 'servicios'}
           </span>
           {normalizedSelected.length > 0 && (
             <button
@@ -150,7 +165,7 @@ export default function AmenitiesSelector({
               onClick={() => onChange([])}
               className="text-[11px] font-bold text-slate-400 hover:text-rose-600 transition-colors"
             >
-              Limpiar
+              {isEn ? 'Clear' : 'Limpiar'}
             </button>
           )}
         </div>
@@ -163,14 +178,18 @@ export default function AmenitiesSelector({
           type="text"
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
-          placeholder="Busca comodidades (ej. piscina, wifi, cafetera, playa, lavadora...)"
+          placeholder={
+            isEn
+              ? 'Search amenities (e.g. pool, wifi, coffee maker, beach, washer...)'
+              : 'Busca comodidades (ej. piscina, wifi, cafetera, playa, lavadora...)'
+          }
           className="w-full pl-10 pr-9 py-2.5 bg-white border border-slate-200 rounded-full text-xs text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-slate-400"
         />
         {searchTerm && (
           <button
             type="button"
             onClick={() => setSearchTerm('')}
-            aria-label="Limpiar búsqueda de comodidades"
+            aria-label={isEn ? 'Clear amenity search' : 'Limpiar búsqueda de comodidades'}
             className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 rounded-full text-slate-400 hover:text-slate-700 hover:bg-slate-100"
           >
             <XMarkIcon className="w-3.5 h-3.5" />
@@ -189,7 +208,7 @@ export default function AmenitiesSelector({
               : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
           }`}
         >
-          Todas
+          {isEn ? 'All' : 'Todas'}
         </button>
         <button
           type="button"
@@ -200,12 +219,15 @@ export default function AmenitiesSelector({
               : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
           }`}
         >
-          Seleccionadas ({normalizedSelected.length})
+          {isEn ? `Selected (${normalizedSelected.length})` : `Seleccionadas (${normalizedSelected.length})`}
         </button>
         {AMENITY_CATEGORIES.map((cat) => {
           const count = AMENITIES_CATALOG.filter(
             (a) => a.category === cat.id && selectedSet.has(a.id)
           ).length;
+          const catTitle = isEn
+            ? AMENITY_CATEGORY_EN_TITLES[cat.id] || cat.title
+            : cat.title;
           return (
             <button
               key={cat.id}
@@ -217,7 +239,7 @@ export default function AmenitiesSelector({
                   : 'bg-white text-slate-600 border-slate-200 hover:bg-slate-100'
               }`}
             >
-              {cat.title}
+              {catTitle}
               {count > 0 ? ` (${count})` : ''}
             </button>
           );
@@ -229,6 +251,9 @@ export default function AmenitiesSelector({
         {filteredSections.length > 0 ? (
           filteredSections.map(({ category, items, selectedInCategory }) => {
             const isCollapsed = !query && activeCategory === 'all' && Boolean(collapsedCategories[category.id]);
+            const catTitle = isEn
+              ? AMENITY_CATEGORY_EN_TITLES[category.id] || category.title
+              : category.title;
             return (
               <div
                 key={category.id}
@@ -241,7 +266,7 @@ export default function AmenitiesSelector({
                 >
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="text-xs font-extrabold text-slate-800">{category.title}</span>
+                      <span className="text-xs font-extrabold text-slate-800">{catTitle}</span>
                       {selectedInCategory > 0 && (
                         <span className={`px-1.5 py-0.5 rounded-full text-[10px] font-extrabold ${badgeCountClasses}`}>
                           {selectedInCategory}
@@ -263,6 +288,9 @@ export default function AmenitiesSelector({
                   <div className="p-2.5 grid grid-cols-1 sm:grid-cols-2 gap-2">
                     {items.map((amenity) => {
                       const isSelected = selectedSet.has(amenity.id);
+                      const enItem = isEn ? AMENITY_EN_LABELS[amenity.id] : undefined;
+                      const displayLabel = enItem?.label || amenity.label;
+                      const displaySubtitle = enItem ? enItem.subtitle ?? amenity.subtitle : amenity.subtitle;
                       return (
                         <button
                           key={amenity.id}
@@ -290,11 +318,11 @@ export default function AmenitiesSelector({
                                 amenity.isNotIncluded ? 'line-through decoration-slate-400' : ''
                               }`}
                             >
-                              {amenity.label}
+                              {displayLabel}
                             </span>
-                            {amenity.subtitle && (
+                            {displaySubtitle && (
                               <span className="block text-[10px] text-slate-500 leading-snug mt-0.5">
-                                {amenity.subtitle}
+                                {displaySubtitle}
                               </span>
                             )}
                           </div>
@@ -317,8 +345,12 @@ export default function AmenitiesSelector({
           <div className="bg-white rounded-2xl border border-slate-200/80 p-6 text-center">
             <p className="text-xs font-semibold text-slate-500">
               {activeCategory === 'selected'
-                ? 'Aún no has seleccionado ninguna comodidad.'
-                : `No encontramos comodidades para "${searchTerm}".`}
+                ? isEn
+                  ? 'You have not selected any amenities yet.'
+                  : 'Aún no has seleccionado ninguna comodidad.'
+                : isEn
+                  ? `No amenities matched "${searchTerm}".`
+                  : `No encontramos comodidades para "${searchTerm}".`}
             </p>
           </div>
         )}
@@ -326,7 +358,9 @@ export default function AmenitiesSelector({
         {/* Comodidades heredadas personalizadas si existieran */}
         {customSelectedItems.length > 0 && (
           <div className="bg-white rounded-2xl border border-slate-200/80 p-3 space-y-2">
-            <span className="text-[11px] font-bold text-slate-600">Otras comodidades guardadas</span>
+            <span className="text-[11px] font-bold text-slate-600">
+              {isEn ? 'Other saved amenities' : 'Otras comodidades guardadas'}
+            </span>
             <div className="flex flex-wrap gap-2">
               {customSelectedItems.map((custom) => (
                 <button

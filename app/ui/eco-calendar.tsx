@@ -7,13 +7,20 @@ import {
   PropertyPricingInput,
 } from '@/app/lib/pricing-engine';
 import { getLocalTodayDateString } from '@/app/lib/utils';
+import { useCurrency } from '@/app/ui/currency-context';
 
 const MONTH_NAMES_ES = [
   'Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio',
   'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre',
 ];
 
+const MONTH_NAMES_EN = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 const WEEKDAYS_ES = ['Do', 'Lu', 'Ma', 'Mi', 'Ju', 'Vi', 'Sá'];
+const WEEKDAYS_EN = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
 
 function formatShortPrice(price: number): string {
   if (price >= 1000000) {
@@ -44,6 +51,10 @@ export default function EcoCalendar({
   compact = false,
 }: EcoCalendarProps) {
   const todayStr = getLocalTodayDateString();
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
+  const monthNames = isEn ? MONTH_NAMES_EN : MONTH_NAMES_ES;
+  const weekdays = isEn ? WEEKDAYS_EN : WEEKDAYS_ES;
 
   const initialDate = useMemo(() => {
     if (startDate && startDate.includes('-')) {
@@ -179,7 +190,7 @@ export default function EcoCalendar({
           type="button"
           onClick={handlePrevMonth}
           disabled={!canGoPrev}
-          aria-label="Mes anterior"
+          aria-label={isEn ? 'Previous month' : 'Mes anterior'}
           className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
         >
           <ChevronLeftIcon className="w-4 h-4" />
@@ -187,23 +198,31 @@ export default function EcoCalendar({
 
         <div className="text-center">
           <h4 className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">
-            {MONTH_NAMES_ES[viewMonth]} {viewYear}
+            {monthNames[viewMonth]} {viewYear}
           </h4>
           <p className="text-[10px] text-slate-400 font-medium">
             {mode === 'host'
               ? selectingEnd
-                ? 'Toca la fecha final del rango'
-                : 'Toca un día o arrastra un rango'
+                ? isEn
+                  ? 'Tap the end date of the range'
+                  : 'Toca la fecha final del rango'
+                : isEn
+                  ? 'Tap a day or select a range'
+                  : 'Toca un día o arrastra un rango'
               : selectingEnd
-                ? 'Selecciona tu fecha de salida (Check-out)'
-                : 'Precios por noche según fecha'}
+                ? isEn
+                  ? 'Select your check-out date'
+                  : 'Selecciona tu fecha de salida (Check-out)'
+                : isEn
+                  ? 'Nightly rates by date'
+                  : 'Precios por noche según fecha'}
           </p>
         </div>
 
         <button
           type="button"
           onClick={handleNextMonth}
-          aria-label="Mes siguiente"
+          aria-label={isEn ? 'Next month' : 'Mes siguiente'}
           className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
         >
           <ChevronRightIcon className="w-4 h-4" />
@@ -212,7 +231,7 @@ export default function EcoCalendar({
 
       {/* Días de la semana */}
       <div className="grid grid-cols-7 gap-1 text-center">
-        {WEEKDAYS_ES.map((wd) => (
+        {weekdays.map((wd) => (
           <div key={wd} className="text-[10px] font-bold uppercase text-slate-400 py-1">
             {wd}
           </div>
@@ -287,13 +306,23 @@ export default function EcoCalendar({
           }
 
           const titleText = isPast
-            ? 'Fecha pasada'
+            ? isEn
+              ? 'Past date'
+              : 'Fecha pasada'
             : isBooked
-              ? 'Reservado'
+              ? isEn
+                ? 'Booked'
+                : 'Reservado'
               : isBlocked
-                ? 'No disponible / Bloqueado'
+                ? isEn
+                  ? 'Unavailable / Blocked'
+                  : 'No disponible / Bloqueado'
                 : `${day.appliedRuleLabel} · $${day.finalPrice.toLocaleString('es-CO')} COP${
-                    day.minStay > 1 ? ` · Mín. ${day.minStay} noches` : ''
+                    day.minStay > 1
+                      ? isEn
+                        ? ` · Min. ${day.minStay} nights`
+                        : ` · Mín. ${day.minStay} noches`
+                      : ''
                   }`;
 
           return (
@@ -349,15 +378,21 @@ export default function EcoCalendar({
         <div className="flex flex-wrap items-center gap-2.5">
           <span className="inline-flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-emerald-200 border border-emerald-400" />
-            Eco-Ahorro
+            {isEn ? 'Eco-Savings' : 'Eco-Ahorro'}
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-amber-200 border border-amber-400" />
-            Alta demanda
+            {isEn ? 'High demand' : 'Alta demanda'}
           </span>
           <span className="inline-flex items-center gap-1">
             <span className="w-2.5 h-2.5 rounded-full bg-slate-200 border border-slate-300" />
-            {mode === 'host' ? 'Bloq./Res.' : 'Ocupado'}
+            {mode === 'host'
+              ? isEn
+                ? 'Blocked/Booked'
+                : 'Bloq./Res.'
+              : isEn
+                ? 'Unavailable'
+                : 'Ocupado'}
           </span>
         </div>
         {mode === 'host' && (

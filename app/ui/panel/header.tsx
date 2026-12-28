@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import Image from 'next/image';
 import Link from 'next/link';
-import { usePathname, useRouter } from 'next/navigation';
+import { usePathname } from 'next/navigation';
 import { 
   SparklesIcon, 
   UserCircleIcon,
@@ -15,7 +15,7 @@ import clsx from 'clsx';
 import { logoutUser } from '@/app/lib/actions';
 import { useCurrency } from '@/app/ui/currency-context';
 import { SupportedCurrency } from '@/app/lib/currency';
-import { getAlternateRoute } from '@/app/lib/i18n';
+import { getAlternateRoute, hasLocalizedRoutePair } from '@/app/lib/i18n';
 
 interface HeaderProps {
   user?: {
@@ -27,9 +27,9 @@ interface HeaderProps {
 
 export default function Header({ user }: HeaderProps) {
   const pathname = usePathname() || '/';
-  const router = useRouter();
-  const { locale, currency, setCurrency } = useCurrency();
+  const { locale, setLocale, currency, setCurrency } = useCurrency();
   const isEn = locale === 'en';
+  const isPairedRoute = hasLocalizedRoutePair(pathname);
   const esHref = getAlternateRoute(pathname, 'es');
   const enHref = getAlternateRoute(pathname, 'en');
 
@@ -85,7 +85,11 @@ export default function Header({ user }: HeaderProps) {
   const handleHostClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     if (isLoggedIn && !isHost) {
       e.preventDefault();
-      alert('⚠️ No eres un anfitrión. El Modo Anfitrión requiere una cuenta con rol de Anfitrión.');
+      alert(
+        isEn
+          ? '⚠️ You are not registered as a host. Host Mode requires a Host account.'
+          : '⚠️ No eres un anfitrión. El Modo Anfitrión requiere una cuenta con rol de Anfitrión.'
+      );
     }
   };
 
@@ -119,27 +123,64 @@ export default function Header({ user }: HeaderProps) {
           <div className="flex flex-wrap items-center justify-start sm:justify-end gap-1.5 sm:gap-2 lg:gap-2.5 w-full sm:w-auto">
             {/* Selector de Idioma (ES | EN) */}
             <div
-              className="inline-flex items-center rounded-full border border-slate-200 bg-slate-50 p-0.5 text-[11px] font-extrabold shrink-0"
+              className="inline-flex items-center rounded-full border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 p-0.5 text-[11px] font-extrabold shrink-0"
               aria-label={isEn ? 'Language' : 'Idioma'}
             >
-              <Link
-                href={esHref}
-                className={clsx(
-                  'px-2 py-1 rounded-full transition-all',
-                  !isEn ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                )}
-              >
-                ES
-              </Link>
-              <Link
-                href={enHref}
-                className={clsx(
-                  'px-2 py-1 rounded-full transition-all',
-                  isEn ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-500 hover:text-slate-800'
-                )}
-              >
-                EN
-              </Link>
+              {isPairedRoute ? (
+                <>
+                  <Link
+                    href={esHref}
+                    onClick={() => setLocale('es')}
+                    className={clsx(
+                      'px-2 py-1 rounded-full transition-all',
+                      !isEn
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    )}
+                  >
+                    ES
+                  </Link>
+                  <Link
+                    href={enHref}
+                    onClick={() => setLocale('en')}
+                    className={clsx(
+                      'px-2 py-1 rounded-full transition-all',
+                      isEn
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    )}
+                  >
+                    EN
+                  </Link>
+                </>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setLocale('es')}
+                    className={clsx(
+                      'px-2 py-1 rounded-full transition-all cursor-pointer',
+                      !isEn
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    )}
+                  >
+                    ES
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLocale('en')}
+                    className={clsx(
+                      'px-2 py-1 rounded-full transition-all cursor-pointer',
+                      isEn
+                        ? 'bg-white dark:bg-slate-700 text-slate-900 dark:text-slate-100 shadow-sm'
+                        : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+                    )}
+                  >
+                    EN
+                  </button>
+                </>
+              )}
             </div>
 
             {/* Selector de Moneda (COP | USD | EUR) */}
@@ -251,7 +292,18 @@ export default function Header({ user }: HeaderProps) {
                   }
                 )}
               >
-                <span>🛡️ <span className="hidden md:inline">Panel </span>Admin</span>
+                <span>
+                  🛡️{' '}
+                  {isEn ? (
+                    <>
+                      Admin<span className="hidden md:inline"> Panel</span>
+                    </>
+                  ) : (
+                    <>
+                      <span className="hidden md:inline">Panel </span>Admin
+                    </>
+                  )}
+                </span>
               </Link>
             )}
           </div>

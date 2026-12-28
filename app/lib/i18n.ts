@@ -16,6 +16,14 @@ export const ROUTE_PAIRS: Array<{ es: string; en: string }> = [
   { es: '/Habitaciones', en: '/en/rooms' },
 ];
 
+export function hasLocalizedRoutePair(pathname: string): boolean {
+  const clean = pathname || '/';
+  if (clean.startsWith('/alojamientos/') || clean.startsWith('/en/alojamientos/')) {
+    return true;
+  }
+  return ROUTE_PAIRS.some((pair) => pair.es === clean || pair.en === clean);
+}
+
 export function getAlternateRoute(pathname: string, targetLocale: Locale): string {
   const clean = pathname || '/';
 

@@ -2,6 +2,7 @@
 
 import { useState, useRef, useEffect } from 'react';
 import { ChevronDownIcon } from '@heroicons/react/24/outline';
+import { useCurrency } from '@/app/ui/currency-context';
 
 interface PositiveNumberComboboxProps {
   value: number;
@@ -27,14 +28,11 @@ export default function PositiveNumberCombobox({
   placeholder = '1',
 }: PositiveNumberComboboxProps) {
   const safeValue = Math.max(1, Number.isFinite(value) ? Math.floor(value) : 1);
-  const [inputText, setInputText] = useState<string>(String(safeValue));
+  const [draftText, setDraftText] = useState<string | null>(null);
   const [isOpen, setIsOpen] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    setInputText(String(safeValue));
-  }, [safeValue]);
+  const inputText = draftText ?? String(safeValue);
 
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
@@ -49,7 +47,7 @@ export default function PositiveNumberCombobox({
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     // Permitir únicamente dígitos y bloquear el cero inicial o números negativos
     const cleaned = e.target.value.replace(/\D/g, '').replace(/^0+/, '');
-    setInputText(cleaned);
+    setDraftText(cleaned);
 
     if (cleaned !== '') {
       const parsed = parseInt(cleaned, 10);
@@ -70,13 +68,11 @@ export default function PositiveNumberCombobox({
   };
 
   const handleBlur = () => {
-    if (inputText === '' || parseInt(inputText, 10) < 1) {
-      setInputText(String(safeValue));
-    }
+    setDraftText(null);
   };
 
   const handleSelectOption = (num: number) => {
-    setInputText(String(num));
+    setDraftText(null);
     onChange(num);
     setIsOpen(false);
   };
@@ -105,14 +101,14 @@ export default function PositiveNumberCombobox({
           onBlur={handleBlur}
           placeholder={placeholder}
           aria-label={ariaLabel}
-          aria-expanded={isOpen}
           autoComplete="off"
-          className="w-full pl-3 pr-8 py-2 border rounded-xl text-xs bg-white text-slate-800 focus:outline-none focus:border-emerald-500"
+          className="w-full pl-3 pr-8 py-2 border border-slate-200 dark:border-slate-700 rounded-xl text-xs bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-500"
         />
         <button
           type="button"
           tabIndex={-1}
           aria-label={toggleAriaLabel}
+          aria-expanded={isOpen}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => {
             if (isOpen) {
@@ -123,7 +119,7 @@ export default function PositiveNumberCombobox({
               inputRef.current?.select();
             }
           }}
-          className="absolute right-2 p-0.5 text-slate-400 hover:text-slate-600 transition-colors"
+          className="absolute right-2 p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 transition-colors"
         >
           <ChevronDownIcon
             className={`w-4 h-4 transition-transform duration-150 ${isOpen ? 'rotate-180' : ''}`}
@@ -134,7 +130,7 @@ export default function PositiveNumberCombobox({
       {isOpen && (
         <ul
           role="listbox"
-          className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white border border-slate-200 rounded-xl shadow-lg z-30 py-1 text-xs"
+          className="absolute left-0 right-0 mt-1 max-h-48 overflow-y-auto bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl shadow-lg z-30 py-1 text-xs"
         >
           {options.map((num) => {
             const isSelected = num === safeValue && inputText === String(num);
@@ -148,8 +144,8 @@ export default function PositiveNumberCombobox({
                   onClick={() => handleSelectOption(num)}
                   className={`w-full text-left px-3 py-1.5 transition-colors flex items-center justify-between ${
                     isSelected
-                      ? 'bg-emerald-50 text-emerald-700 font-bold'
-                      : 'text-slate-700 hover:bg-slate-50'
+                      ? 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 font-bold'
+                      : 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700/70'
                   }`}
                 >
                   <span>{formatOption(num)}</span>
@@ -186,6 +182,8 @@ interface PresetInputProps {
 }
 
 export function GuestCountInput({ value, onChange, required, id }: PresetInputProps) {
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
   return (
     <PositiveNumberCombobox
       value={value}
@@ -193,15 +191,21 @@ export function GuestCountInput({ value, onChange, required, id }: PresetInputPr
       required={required}
       id={id}
       options={GUEST_OPTIONS}
-      formatOption={(num) => `${num} ${num === 1 ? 'huésped' : 'huéspedes'}`}
-      ariaLabel="Número de huéspedes"
-      toggleAriaLabel="Mostrar opciones de huéspedes"
+      formatOption={(num) =>
+        isEn
+          ? `${num} ${num === 1 ? 'guest' : 'guests'}`
+          : `${num} ${num === 1 ? 'huésped' : 'huéspedes'}`
+      }
+      ariaLabel={isEn ? 'Number of guests' : 'Número de huéspedes'}
+      toggleAriaLabel={isEn ? 'Show guest options' : 'Mostrar opciones de huéspedes'}
       placeholder="1"
     />
   );
 }
 
 export function BedroomCountInput({ value, onChange, required, id }: PresetInputProps) {
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
   return (
     <PositiveNumberCombobox
       value={value}
@@ -209,15 +213,21 @@ export function BedroomCountInput({ value, onChange, required, id }: PresetInput
       required={required}
       id={id}
       options={BEDROOM_OPTIONS}
-      formatOption={(num) => `${num} ${num === 1 ? 'habitación' : 'habitaciones'}`}
-      ariaLabel="Número de habitaciones"
-      toggleAriaLabel="Mostrar opciones de habitaciones"
+      formatOption={(num) =>
+        isEn
+          ? `${num} ${num === 1 ? 'bedroom' : 'bedrooms'}`
+          : `${num} ${num === 1 ? 'habitación' : 'habitaciones'}`
+      }
+      ariaLabel={isEn ? 'Number of bedrooms' : 'Número de habitaciones'}
+      toggleAriaLabel={isEn ? 'Show bedroom options' : 'Mostrar opciones de habitaciones'}
       placeholder="1"
     />
   );
 }
 
 export function BathroomCountInput({ value, onChange, required, id }: PresetInputProps) {
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
   return (
     <PositiveNumberCombobox
       value={value}
@@ -225,15 +235,21 @@ export function BathroomCountInput({ value, onChange, required, id }: PresetInpu
       required={required}
       id={id}
       options={BATHROOM_OPTIONS}
-      formatOption={(num) => `${num} ${num === 1 ? 'baño' : 'baños'}`}
-      ariaLabel="Número de baños"
-      toggleAriaLabel="Mostrar opciones de baños"
+      formatOption={(num) =>
+        isEn
+          ? `${num} ${num === 1 ? 'bathroom' : 'bathrooms'}`
+          : `${num} ${num === 1 ? 'baño' : 'baños'}`
+      }
+      ariaLabel={isEn ? 'Number of bathrooms' : 'Número de baños'}
+      toggleAriaLabel={isEn ? 'Show bathroom options' : 'Mostrar opciones de baños'}
       placeholder="1"
     />
   );
 }
 
 export function PricePerNightInput({ value, onChange, required, id }: PresetInputProps) {
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
   return (
     <PositiveNumberCombobox
       value={value}
@@ -242,8 +258,8 @@ export function PricePerNightInput({ value, onChange, required, id }: PresetInpu
       id={id}
       options={PRICE_OPTIONS}
       formatOption={formatCOP}
-      ariaLabel="Precio por noche"
-      toggleAriaLabel="Mostrar opciones de precio por noche"
+      ariaLabel={isEn ? 'Price per night (COP)' : 'Precio por noche'}
+      toggleAriaLabel={isEn ? 'Show nightly price options' : 'Mostrar opciones de precio por noche'}
       placeholder="100000"
     />
   );

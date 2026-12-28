@@ -17,8 +17,15 @@ import {
   ArrowTopRightOnSquareIcon,
 } from '@heroicons/react/24/outline';
 import type { ChatMessage, ConversationSummary } from '@/app/lib/definitions';
-import { HOST_QUICK_REPLIES, GUEST_STARTER_PROMPTS } from '@/app/lib/messaging-templates';
-import { formatDateSpanish } from '@/app/lib/utils';
+import {
+  HOST_QUICK_REPLIES,
+  HOST_QUICK_REPLIES_EN,
+  GUEST_STARTER_PROMPTS,
+  GUEST_STARTER_PROMPTS_EN,
+} from '@/app/lib/messaging-templates';
+import { formatDateToLocal } from '@/app/lib/utils';
+import { useCurrency } from '@/app/ui/currency-context';
+import { getLocalizedPropertyPath } from '@/app/lib/i18n';
 
 interface InboxClientProps {
   currentUserId: string;
@@ -96,6 +103,9 @@ export default function InboxClient({
   currentUserId,
   initialConversationId,
 }: InboxClientProps) {
+  const { locale, formatPrice } = useCurrency();
+  const isEn = locale === 'en';
+  const formatDate = (d: string) => formatDateToLocal(d, isEn ? 'en-US' : 'es-ES');
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [loadingList, setLoadingList] = useState(true);
   const [selectedId, setSelectedId] = useState<string | null>(initialConversationId);
@@ -326,7 +336,13 @@ export default function InboxClient({
       ? activeConversation.guest_name
       : activeConversation.host_name
     : '';
-  const counterpartyRoleLabel = isHostViewer ? 'Huésped' : 'Anfitrión';
+  const counterpartyRoleLabel = isHostViewer
+    ? isEn
+      ? 'Guest'
+      : 'Huésped'
+    : isEn
+      ? 'Host'
+      : 'Anfitrión';
 
   return (
     <div className="max-w-7xl mx-auto py-4 sm:py-6 animate-in fade-in duration-300">
@@ -337,11 +353,13 @@ export default function InboxClient({
             <ChatBubbleLeftRightIcon className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-xl sm:text-2xl font-black text-slate-900 tracking-tight">
-              Centro de Mensajes
+            <h1 className="text-xl sm:text-2xl font-black text-slate-900 dark:text-slate-100 tracking-tight">
+              {isEn ? 'Message Center' : 'Centro de Mensajes'}
             </h1>
-            <p className="text-xs text-slate-500">
-              Comunicación directa y protegida entre anfitriones y huéspedes.
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {isEn
+                ? 'Direct and protected communication between hosts and guests.'
+                : 'Comunicación directa y protegida entre anfitriones y huéspedes.'}
             </p>
           </div>
         </div>
@@ -349,39 +367,46 @@ export default function InboxClient({
         {totalUnread > 0 && (
           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-extrabold">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
-            {totalUnread} mensaje{totalUnread === 1 ? '' : 's'} sin leer
+            {totalUnread}{' '}
+            {isEn
+              ? totalUnread === 1
+                ? 'unread message'
+                : 'unread messages'
+              : `mensaje${totalUnread === 1 ? '' : 's'} sin leer`}
           </span>
         )}
       </div>
 
       {/* Contenedor principal 3 columnas estilo Airbnb */}
-      <div className="bg-white border border-slate-200/90 rounded-3xl shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12 h-[calc(100vh-185px)] min-h-[540px]">
+      <div className="bg-white dark:bg-slate-800 border border-slate-200/90 dark:border-slate-700 rounded-3xl shadow-sm overflow-hidden grid grid-cols-1 lg:grid-cols-12 h-[calc(100vh-185px)] min-h-[540px]">
         {/* COLUMNA 1: BANDEJA DE CONVERSACIONES */}
         <aside
-          className={`lg:col-span-4 xl:col-span-3 border-r border-slate-100 flex flex-col min-h-0 ${
+          className={`lg:col-span-4 xl:col-span-3 border-r border-slate-100 dark:border-slate-700 flex flex-col min-h-0 ${
             mobileShowChat ? 'hidden lg:flex' : 'flex'
           }`}
         >
           {/* Buscador y Filtros */}
-          <div className="p-3.5 border-b border-slate-100 space-y-2.5 bg-slate-50/60">
+          <div className="p-3.5 border-b border-slate-100 dark:border-slate-700 space-y-2.5 bg-slate-50/60 dark:bg-slate-900/50">
             <div className="relative flex items-center">
               <MagnifyingGlassIcon className="w-4 h-4 text-slate-400 absolute left-3 pointer-events-none" />
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Buscar persona o alojamiento..."
-                className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-emerald-400"
+                placeholder={
+                  isEn ? 'Search person or property...' : 'Buscar persona o alojamiento...'
+                }
+                className="w-full pl-9 pr-3 py-2 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-xs text-slate-800 dark:text-slate-100 focus:outline-none focus:border-emerald-400"
               />
             </div>
 
             <div className="flex items-center gap-1 overflow-x-auto pb-0.5">
               {(
                 [
-                  { id: 'all', label: 'Todos' },
-                  { id: 'unread', label: 'Sin leer' },
-                  { id: 'booked', label: 'Confirmadas' },
-                  { id: 'inquiries', label: 'Consultas' },
+                  { id: 'all', label: isEn ? 'All' : 'Todos' },
+                  { id: 'unread', label: isEn ? 'Unread' : 'Sin leer' },
+                  { id: 'booked', label: isEn ? 'Confirmed' : 'Confirmadas' },
+                  { id: 'inquiries', label: isEn ? 'Inquiries' : 'Consultas' },
                 ] as Array<{ id: FilterTab; label: string }>
               ).map((tab) => (
                 <button
@@ -468,7 +493,8 @@ export default function InboxClient({
                               : 'text-slate-500'
                           }`}
                         >
-                          {conv.last_message_preview || 'Conversación iniciada'}
+                          {conv.last_message_preview ||
+                            (isEn ? 'Conversation started' : 'Conversación iniciada')}
                         </p>
                         {conv.unread_count > 0 && (
                           <span className="min-w-[18px] h-[18px] px-1 rounded-full bg-emerald-600 text-white text-[10px] font-extrabold flex items-center justify-center shrink-0">
@@ -485,10 +511,22 @@ export default function InboxClient({
                               : 'bg-slate-100 text-slate-600'
                           }`}
                         >
-                          {conv.has_confirmed_booking ? 'Reserva confirmada' : 'Consulta previa'}
+                          {conv.has_confirmed_booking
+                            ? isEn
+                              ? 'Confirmed booking'
+                              : 'Reserva confirmada'
+                            : isEn
+                              ? 'Pre-booking inquiry'
+                              : 'Consulta previa'}
                         </span>
                         <span className="text-[9px] font-bold text-slate-400 uppercase">
-                          {conv.viewer_role === 'host' ? 'Eres anfitrión' : 'Viaje'}
+                          {conv.viewer_role === 'host'
+                            ? isEn
+                              ? 'You are host'
+                              : 'Eres anfitrión'
+                            : isEn
+                              ? 'Trip'
+                              : 'Viaje'}
                         </span>
                       </div>
                     </div>
@@ -500,20 +538,26 @@ export default function InboxClient({
                 <div className="w-12 h-12 rounded-2xl bg-slate-100 text-slate-400 flex items-center justify-center mx-auto">
                   <ChatBubbleLeftRightIcon className="w-6 h-6" />
                 </div>
-                <p className="text-xs font-bold text-slate-700">
+                <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
                   {conversations.length === 0
-                    ? 'Aún no tienes conversaciones'
-                    : 'No hay conversaciones en este filtro'}
+                    ? isEn
+                      ? 'You have no conversations yet'
+                      : 'Aún no tienes conversaciones'
+                    : isEn
+                      ? 'No conversations match this filter'
+                      : 'No hay conversaciones en este filtro'}
                 </p>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Puedes escribirle a cualquier anfitrión desde la página de un alojamiento o desde tus reservas.
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {isEn
+                    ? 'You can message any host from a property page or from your bookings.'
+                    : 'Puedes escribirle a cualquier anfitrión desde la página de un alojamiento o desde tus reservas.'}
                 </p>
                 {conversations.length === 0 && (
                   <Link
-                    href="/"
+                    href={isEn ? '/en' : '/'}
                     className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition-colors"
                   >
-                    Explorar alojamientos
+                    {isEn ? 'Explore stays' : 'Explorar alojamientos'}
                   </Link>
                 )}
               </div>
@@ -569,28 +613,28 @@ export default function InboxClient({
                   className="xl:hidden px-2.5 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[11px] font-bold text-slate-700 flex items-center gap-1 shrink-0"
                 >
                   <InformationCircleIcon className="w-4 h-4 text-emerald-600" />
-                  <span className="hidden sm:inline">Detalles</span>
+                  <span className="hidden sm:inline">{isEn ? 'Details' : 'Detalles'}</span>
                 </button>
               </div>
 
               {/* Drawer compacto de contexto para pantallas < xl */}
               {showContextMobile && (
-                <div className="xl:hidden p-3 bg-white border-b border-slate-200 flex items-center justify-between gap-3 text-xs">
+                <div className="xl:hidden p-3 bg-white dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700 flex items-center justify-between gap-3 text-xs">
                   <div className="min-w-0">
-                    <div className="font-bold text-slate-800 truncate">
+                    <div className="font-bold text-slate-800 dark:text-slate-100 truncate">
                       {activeConversation.property_title}
                     </div>
-                    <div className="text-[11px] text-slate-500">
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">
                       {activeConversation.booking_start_date && activeConversation.booking_end_date
-                        ? `${formatDateSpanish(activeConversation.booking_start_date)} → ${formatDateSpanish(activeConversation.booking_end_date)}`
-                        : `${formatPriceCOP(activeConversation.property_price)} / noche`}
+                        ? `${formatDate(activeConversation.booking_start_date)} → ${formatDate(activeConversation.booking_end_date)}`
+                        : `${formatPrice(activeConversation.property_price)} ${isEn ? '/ night' : '/ noche'}`}
                     </div>
                   </div>
                   <Link
-                    href={`/alojamientos/${activeConversation.property_id}`}
+                    href={getLocalizedPropertyPath(activeConversation.property_id, locale)}
                     className="px-3 py-1.5 rounded-xl bg-slate-900 text-white text-[11px] font-bold shrink-0"
                   >
-                    Ver anuncio
+                    {isEn ? 'View listing' : 'Ver anuncio'}
                   </Link>
                 </div>
               )}
@@ -610,8 +654,12 @@ export default function InboxClient({
                 />
                 <span className="leading-snug">
                   {hasConfirmedBooking
-                    ? 'Reserva confirmada: pueden coordinar instrucciones de check-in y llegada con total libertad.'
-                    : 'Protección EcoBooking: para tu seguridad, teléfonos, correos y enlaces externos se ocultan hasta confirmar la reserva.'}
+                    ? isEn
+                      ? 'Booking confirmed: you can freely coordinate check-in and arrival instructions.'
+                      : 'Reserva confirmada: pueden coordinar instrucciones de check-in y llegada con total libertad.'
+                    : isEn
+                      ? 'EcoBooking Protection: for your safety, phone numbers, emails, and external links are hidden until a booking is confirmed.'
+                      : 'Protección EcoBooking: para tu seguridad, teléfonos, correos y enlaces externos se ocultan hasta confirmar la reserva.'}
                 </span>
               </div>
 
@@ -619,15 +667,19 @@ export default function InboxClient({
               <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
                 {loadingMessages ? (
                   <div className="py-12 text-center text-xs text-slate-400">
-                    Cargando conversación...
+                    {isEn ? 'Loading conversation...' : 'Cargando conversación...'}
                   </div>
                 ) : messages.length === 0 ? (
                   <div className="py-10 text-center space-y-2 max-w-sm mx-auto">
-                    <p className="text-xs font-bold text-slate-700">
-                      ¡Inicia la conversación con {counterpartyName}!
+                    <p className="text-xs font-bold text-slate-700 dark:text-slate-200">
+                      {isEn
+                        ? `Start the conversation with ${counterpartyName}!`
+                        : `¡Inicia la conversación con ${counterpartyName}!`}
                     </p>
-                    <p className="text-[11px] text-slate-500">
-                      Usa una pregunta rápida abajo o escribe tu mensaje para resolver dudas sobre este alojamiento.
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                      {isEn
+                        ? 'Use a quick question below or write your message to ask about this stay.'
+                        : 'Usa una pregunta rápida abajo o escribe tu mensaje para resolver dudas sobre este alojamiento.'}
                     </p>
                   </div>
                 ) : (
@@ -734,22 +786,28 @@ export default function InboxClient({
 
               {/* Respuestas rápidas (Anfitrión) / Preguntas rápidas (Huésped) */}
               {showQuickReplies && (
-                <div className="px-4 py-2.5 bg-white border-t border-slate-100 space-y-1.5 shrink-0">
+                <div className="px-4 py-2.5 bg-white dark:bg-slate-800 border-t border-slate-100 dark:border-slate-700 space-y-1.5 shrink-0">
                   <div className="flex items-center justify-between">
                     <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
-                      {isHostViewer ? 'Respuestas rápidas de anfitrión' : 'Preguntas frecuentes'}
+                      {isHostViewer
+                        ? isEn
+                          ? 'Host quick replies'
+                          : 'Respuestas rápidas de anfitrión'
+                        : isEn
+                          ? 'Suggested questions'
+                          : 'Preguntas frecuentes'}
                     </span>
                     <button
                       type="button"
                       onClick={() => setShowQuickReplies(false)}
                       className="text-[10px] font-bold text-slate-400 hover:text-slate-600"
                     >
-                      Ocultar
+                      {isEn ? 'Hide' : 'Ocultar'}
                     </button>
                   </div>
                   <div className="flex flex-wrap gap-1.5">
                     {isHostViewer
-                      ? HOST_QUICK_REPLIES.map((tpl) => (
+                      ? (isEn ? HOST_QUICK_REPLIES_EN : HOST_QUICK_REPLIES).map((tpl) => (
                           <button
                             key={tpl.id}
                             type="button"
@@ -762,7 +820,7 @@ export default function InboxClient({
                             {tpl.label}
                           </button>
                         ))
-                      : GUEST_STARTER_PROMPTS.map((q, i) => (
+                      : (isEn ? GUEST_STARTER_PROMPTS_EN : GUEST_STARTER_PROMPTS).map((q, i) => (
                           <button
                             key={i}
                             type="button"
@@ -770,7 +828,7 @@ export default function InboxClient({
                               setDraft(q);
                               setShowQuickReplies(false);
                             }}
-                            className="px-2.5 py-1.5 rounded-xl bg-slate-50 hover:bg-emerald-50 border border-slate-200 hover:border-emerald-200 text-slate-700 text-[11px] font-semibold transition-colors text-left"
+                            className="px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-slate-900 hover:bg-emerald-50 border border-slate-200 dark:border-slate-700 hover:border-emerald-200 text-slate-700 dark:text-slate-200 text-[11px] font-semibold transition-colors text-left"
                           >
                             {q}
                           </button>
@@ -780,16 +838,24 @@ export default function InboxClient({
               )}
 
               {/* Compositor de mensajes */}
-              <div className="p-3 bg-white border-t border-slate-200/80 shrink-0">
+              <div className="p-3 bg-white dark:bg-slate-800 border-t border-slate-200/80 dark:border-slate-700 shrink-0">
                 <div className="flex items-end gap-2">
                   <button
                     type="button"
                     onClick={() => setShowQuickReplies((v) => !v)}
-                    title={isHostViewer ? 'Insertar respuesta rápida' : 'Preguntas sugeridas'}
+                    title={
+                      isHostViewer
+                        ? isEn
+                          ? 'Insert quick reply'
+                          : 'Insertar respuesta rápida'
+                        : isEn
+                          ? 'Suggested questions'
+                          : 'Preguntas sugeridas'
+                    }
                     className={`p-2.5 rounded-xl border transition-colors shrink-0 ${
                       showQuickReplies
                         ? 'bg-emerald-50 border-emerald-300 text-emerald-700'
-                        : 'bg-slate-50 border-slate-200 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50'
+                        : 'bg-slate-50 dark:bg-slate-900 border-slate-200 dark:border-slate-700 text-slate-500 hover:text-emerald-700 hover:bg-emerald-50'
                     }`}
                   >
                     <SparklesIcon className="w-5 h-5" />
@@ -801,52 +867,64 @@ export default function InboxClient({
                     value={draft}
                     onChange={(e) => setDraft(e.target.value)}
                     onKeyDown={handleKeyDown}
-                    placeholder={`Escribe un mensaje a ${counterpartyName}...`}
-                    className="flex-1 resize-none px-3.5 py-2.5 bg-slate-50 border border-slate-200 rounded-2xl text-xs sm:text-sm text-slate-800 focus:outline-none focus:bg-white focus:border-emerald-400 max-h-28"
+                    placeholder={
+                      isEn
+                        ? `Write a message to ${counterpartyName}...`
+                        : `Escribe un mensaje a ${counterpartyName}...`
+                    }
+                    className="flex-1 resize-none px-3.5 py-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-slate-100 focus:outline-none focus:bg-white dark:focus:bg-slate-900 focus:border-emerald-400 max-h-28"
                   />
 
                   <button
                     type="button"
                     disabled={sending || !draft.trim()}
                     onClick={() => handleSendMessage()}
-                    aria-label="Enviar mensaje"
+                    aria-label={isEn ? 'Send message' : 'Enviar mensaje'}
                     className="p-2.5 sm:px-4 sm:py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-45 text-white font-bold text-xs flex items-center gap-1.5 shadow-sm transition-all shrink-0"
                   >
                     <PaperAirplaneIcon className="w-4 h-4" />
-                    <span className="hidden sm:inline">{sending ? 'Enviando...' : 'Enviar'}</span>
+                    <span className="hidden sm:inline">
+                      {sending ? (isEn ? 'Sending...' : 'Enviando...') : isEn ? 'Send' : 'Enviar'}
+                    </span>
                   </button>
                 </div>
                 <div className="flex items-center justify-between px-1 pt-1 text-[10px] text-slate-400">
-                  <span>Enter para enviar · Shift + Enter para salto de línea</span>
+                  <span>
+                    {isEn
+                      ? 'Enter to send · Shift + Enter for new line'
+                      : 'Enter para enviar · Shift + Enter para salto de línea'}
+                  </span>
                   {draft.length > 1500 && <span>{draft.length}/2000</span>}
                 </div>
               </div>
             </>
           ) : (
             <div className="flex-1 flex flex-col items-center justify-center p-8 text-center space-y-3">
-              <div className="w-14 h-14 rounded-3xl bg-white border border-slate-200 text-emerald-600 flex items-center justify-center shadow-sm">
+              <div className="w-14 h-14 rounded-3xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-emerald-600 flex items-center justify-center shadow-sm">
                 <ChatBubbleLeftRightIcon className="w-7 h-7" />
               </div>
-              <h3 className="text-base font-extrabold text-slate-800">
-                Selecciona una conversación
+              <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100">
+                {isEn ? 'Select a conversation' : 'Selecciona una conversación'}
               </h3>
-              <p className="text-xs text-slate-500 max-w-xs leading-relaxed">
-                Aquí podrás coordinar llegadas, responder preguntas sobre tus alojamientos y mantener el respaldo de todas tus reservas.
+              <p className="text-xs text-slate-500 dark:text-slate-400 max-w-xs leading-relaxed">
+                {isEn
+                  ? 'Coordinate check-ins, answer questions about stays, and keep all your booking communications protected.'
+                  : 'Aquí podrás coordinar llegadas, responder preguntas sobre tus alojamientos y mantener el respaldo de todas tus reservas.'}
               </p>
             </div>
           )}
         </section>
 
         {/* COLUMNA 3: PANEL DE CONTEXTO (DETALLE DEL ALOJAMIENTO Y RESERVA) */}
-        <aside className="hidden xl:flex xl:col-span-3 border-l border-slate-100 flex-col bg-white overflow-y-auto p-4 space-y-4">
+        <aside className="hidden xl:flex xl:col-span-3 border-l border-slate-100 dark:border-slate-700 flex-col bg-white dark:bg-slate-800 overflow-y-auto p-4 space-y-4">
           {activeConversation ? (
             <>
               <h3 className="text-xs font-extrabold uppercase tracking-wider text-slate-400">
-                Detalles de la estadía
+                {isEn ? 'Stay details' : 'Detalles de la estadía'}
               </h3>
 
-              <div className="rounded-2xl border border-slate-200 overflow-hidden bg-slate-50/50">
-                <div className="aspect-[16/10] bg-slate-200 relative">
+              <div className="rounded-2xl border border-slate-200 dark:border-slate-700 overflow-hidden bg-slate-50/50 dark:bg-slate-900/50">
+                <div className="aspect-[16/10] bg-slate-200 dark:bg-slate-700 relative">
                   {activeConversation.property_image ? (
                     <Image
                       src={activeConversation.property_image}
@@ -858,38 +936,40 @@ export default function InboxClient({
                     />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-xs font-bold text-slate-400">
-                      Sin foto
+                      {isEn ? 'No photo' : 'Sin foto'}
                     </div>
                   )}
                 </div>
                 <div className="p-3.5 space-y-2">
-                  <h4 className="text-sm font-extrabold text-slate-900 leading-snug">
+                  <h4 className="text-sm font-extrabold text-slate-900 dark:text-slate-100 leading-snug">
                     {activeConversation.property_title}
                   </h4>
-                  <div className="flex items-center gap-1 text-xs text-slate-500">
+                  <div className="flex items-center gap-1 text-xs text-slate-500 dark:text-slate-400">
                     <MapPinIcon className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
                     <span className="truncate">{activeConversation.property_city}</span>
                   </div>
-                  <div className="text-xs font-extrabold text-emerald-700">
-                    {formatPriceCOP(activeConversation.property_price)}{' '}
-                    <span className="font-normal text-slate-500">/ noche</span>
+                  <div className="text-xs font-extrabold text-emerald-700 dark:text-emerald-400">
+                    {formatPrice(activeConversation.property_price)}{' '}
+                    <span className="font-normal text-slate-500 dark:text-slate-400">
+                      {isEn ? '/ night' : '/ noche'}
+                    </span>
                   </div>
                   <Link
-                    href={`/alojamientos/${activeConversation.property_id}`}
+                    href={getLocalizedPropertyPath(activeConversation.property_id, locale)}
                     className="w-full mt-1 py-2 px-3 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-bold flex items-center justify-center gap-1.5 transition-colors"
                   >
-                    <span>Ver alojamiento</span>
+                    <span>{isEn ? 'View property' : 'Ver alojamiento'}</span>
                     <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
                   </Link>
                 </div>
               </div>
 
               {/* Estado de reserva vinculada */}
-              <div className="p-3.5 rounded-2xl border border-slate-200 space-y-2.5">
+              <div className="p-3.5 rounded-2xl border border-slate-200 dark:border-slate-700 space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 flex items-center gap-1">
+                  <span className="text-[11px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 flex items-center gap-1">
                     <CalendarDaysIcon className="w-4 h-4 text-emerald-600" />
-                    Estado
+                    {isEn ? 'Status' : 'Estado'}
                   </span>
                   <span
                     className={`text-[10px] font-extrabold px-2 py-0.5 rounded-full uppercase ${
@@ -901,53 +981,65 @@ export default function InboxClient({
                     }`}
                   >
                     {activeConversation.has_confirmed_booking
-                      ? 'Confirmada'
+                      ? isEn
+                        ? 'Confirmed'
+                        : 'Confirmada'
                       : activeConversation.booking_status === 'cancelled'
-                        ? 'Cancelada'
-                        : 'Sin reserva aún'}
+                        ? isEn
+                          ? 'Cancelled'
+                          : 'Cancelada'
+                        : isEn
+                          ? 'No booking yet'
+                          : 'Sin reserva aún'}
                   </span>
                 </div>
 
                 {activeConversation.booking_start_date && activeConversation.booking_end_date ? (
-                  <div className="space-y-1.5 text-xs text-slate-700 pt-1 border-t border-slate-100">
+                  <div className="space-y-1.5 text-xs text-slate-700 dark:text-slate-200 pt-1 border-t border-slate-100 dark:border-slate-700">
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Check-in</span>
+                      <span className="text-slate-500 dark:text-slate-400">Check-in</span>
                       <span className="font-bold">
-                        {formatDateSpanish(activeConversation.booking_start_date)}
+                        {formatDate(activeConversation.booking_start_date)}
                       </span>
                     </div>
                     <div className="flex justify-between">
-                      <span className="text-slate-500">Check-out</span>
+                      <span className="text-slate-500 dark:text-slate-400">Check-out</span>
                       <span className="font-bold">
-                        {formatDateSpanish(activeConversation.booking_end_date)}
+                        {formatDate(activeConversation.booking_end_date)}
                       </span>
                     </div>
                     {activeConversation.booking_total_price !== null && (
-                      <div className="flex justify-between pt-1.5 border-t border-slate-100">
-                        <span className="font-bold text-slate-700">Total</span>
-                        <span className="font-black text-emerald-700">
-                          {formatPriceCOP(activeConversation.booking_total_price)}
+                      <div className="flex justify-between pt-1.5 border-t border-slate-100 dark:border-slate-700">
+                        <span className="font-bold text-slate-700 dark:text-slate-200">Total</span>
+                        <span className="font-black text-emerald-700 dark:text-emerald-400">
+                          {formatPrice(activeConversation.booking_total_price)}
                         </span>
                       </div>
                     )}
                   </div>
                 ) : (
-                  <p className="text-[11px] text-slate-500 leading-relaxed">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
                     {isHostViewer
-                      ? 'Este huésped está consultando antes de reservar. Responder rápido aumenta tus reservas.'
-                      : 'Cuando estés listo, puedes seleccionar fechas y confirmar tu estadía desde la ficha del alojamiento.'}
+                      ? isEn
+                        ? 'This guest is inquiring before booking. Replying fast increases your booking rate.'
+                        : 'Este huésped está consultando antes de reservar. Responder rápido aumenta tus reservas.'
+                      : isEn
+                        ? 'When ready, select your dates and confirm your stay from the property page.'
+                        : 'Cuando estés listo, puedes seleccionar fechas y confirmar tu estadía desde la ficha del alojamiento.'}
                   </p>
                 )}
               </div>
 
               {/* Tarjeta de buenas prácticas de seguridad */}
-              <div className="p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-1.5">
-                <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800">
+              <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-900/60 border border-slate-200/80 dark:border-slate-700 space-y-1.5">
+                <div className="flex items-center gap-1.5 text-xs font-extrabold text-slate-800 dark:text-slate-100">
                   <ShieldCheckIcon className="w-4 h-4 text-emerald-600 shrink-0" />
-                  <span>Comunicación protegida</span>
+                  <span>{isEn ? 'Protected communication' : 'Comunicación protegida'}</span>
                 </div>
-                <p className="text-[11px] text-slate-500 leading-relaxed">
-                  Mantén siempre tus conversaciones y acuerdos dentro de EcoBooking para contar con respaldo ante cualquier novedad o soporte.
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+                  {isEn
+                    ? 'Always keep your conversations and agreements inside EcoBooking to stay protected and supported.'
+                    : 'Mantén siempre tus conversaciones y acuerdos dentro de EcoBooking para contar con respaldo ante cualquier novedad o soporte.'}
                 </p>
               </div>
             </>

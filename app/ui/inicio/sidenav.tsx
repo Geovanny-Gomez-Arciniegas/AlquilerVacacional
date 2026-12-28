@@ -17,7 +17,7 @@ import {
 } from '@heroicons/react/24/outline';
 import UserAvatar from '@/app/ui/inicio/UserAvatar';
 import { logoutUser } from '@/app/lib/actions';
-import { getLocaleFromPathname } from '@/app/lib/i18n';
+import { useCurrency } from '@/app/ui/currency-context';
 
 interface SideNavProps {
   user?: {
@@ -30,7 +30,8 @@ interface SideNavProps {
 export default function SideNav({ user }: SideNavProps) {
   const isLoggedIn = !!user;
   const pathname = usePathname() || '/';
-  const isEn = getLocaleFromPathname(pathname) === 'en';
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false);
 
   const matchedLink = categoryLinks.find(
@@ -55,13 +56,13 @@ export default function SideNav({ user }: SideNavProps) {
         };
       case 'host':
         return {
-          label: 'Anfitrión',
+          label: isEn ? 'Host' : 'Anfitrión',
           bg: 'bg-teal-100 text-teal-700 border-teal-200',
           icon: HomeModernIcon,
         };
       default:
         return {
-          label: 'Huésped',
+          label: isEn ? 'Guest' : 'Huésped',
           bg: 'bg-emerald-100 text-emerald-700 border-emerald-200',
           icon: UserIcon,
         };
@@ -122,15 +123,17 @@ export default function SideNav({ user }: SideNavProps) {
       <div className="pt-3 border-t border-slate-100 dark:border-slate-700 flex flex-col gap-3">
         {/* Selector de Modo Oscuro */}
         <div className="flex items-center justify-between px-1">
-          <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">Tema</span>
+          <span className="text-xs text-slate-500 dark:text-slate-400 font-medium">
+            {isEn ? 'Theme' : 'Tema'}
+          </span>
           <button
             onClick={() => {
               const isDark = document.documentElement.classList.toggle('dark');
               localStorage.setItem('theme', isDark ? 'dark' : 'light');
             }}
             className="flex items-center gap-1.5 p-1.5 rounded-lg text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 transition-colors"
-            aria-label="Alternar modo oscuro"
-            title="Alternar modo oscuro"
+            aria-label={isEn ? 'Toggle dark mode' : 'Alternar modo oscuro'}
+            title={isEn ? 'Toggle dark mode' : 'Alternar modo oscuro'}
           >
             <SunIcon className="w-4 h-4 dark:hidden text-amber-500" />
             <MoonIcon className="w-4 h-4 hidden dark:inline text-indigo-400" />
@@ -166,24 +169,26 @@ export default function SideNav({ user }: SideNavProps) {
               <form action={logoutUser}>
                 <button
                   type="submit"
-                  title="Cerrar sesión"
-                  className="flex items-center gap-1 text-[11px] text-slate-500 hover:text-rose-600 transition-colors py-0.5 px-1.5 rounded-md hover:bg-rose-50"
+                  title={isEn ? 'Sign out' : 'Cerrar sesión'}
+                  className="flex items-center gap-1 text-[11px] text-slate-500 dark:text-slate-300 hover:text-rose-600 dark:hover:text-rose-400 transition-colors py-0.5 px-1.5 rounded-md hover:bg-rose-50 dark:hover:bg-rose-950/50"
                 >
                   <ArrowRightOnRectangleIcon className="w-3.5 h-3.5" />
-                  <span>Salir</span>
+                  <span>{isEn ? 'Sign out' : 'Salir'}</span>
                 </button>
               </form>
             </div>
           </div>
         ) : (
           <div className="bg-slate-50 dark:bg-slate-700/50 border border-slate-100 dark:border-slate-600 rounded-xl p-3 text-center">
-            <p className="text-xs text-slate-600 dark:text-slate-300 mb-2">No has iniciado sesión</p>
+            <p className="text-xs text-slate-600 dark:text-slate-300 mb-2">
+              {isEn ? 'Not signed in' : 'No has iniciado sesión'}
+            </p>
             <Link
               href="/login"
               className="inline-flex items-center justify-center gap-1.5 w-full py-1.5 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-medium rounded-lg shadow-sm transition-colors"
             >
               <ArrowLeftOnRectangleIcon className="w-3.5 h-3.5" />
-              <span>Iniciar sesión</span>
+              <span>{isEn ? 'Sign in' : 'Iniciar sesión'}</span>
             </Link>
           </div>
         )}
