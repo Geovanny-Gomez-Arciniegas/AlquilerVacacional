@@ -16,6 +16,8 @@ import {
   SiblingPropertySummary,
 } from './definitions';
 import { ensureDynamicPricingSchema } from './pricing-schema';
+import { ensureUserProfileSchema } from './user-profile';
+import { DEFAULT_PROMO_HOST_PHONE, isFounderPromoHostName } from './phone';
 import { normalizeAmenityId } from './amenities';
 import { unstable_noStore as noStore } from 'next/cache';
 
@@ -495,13 +497,20 @@ export async function fetchPropertyById(id: string) {
     return null;
   }
   try {
-    await ensureDynamicPricingSchema();
+    await Promise.all([
+      ensureDynamicPricingSchema(),
+      ensureUserProfileSchema(),
+    ]);
 
     const propertyData = await sql`
       SELECT 
         p.*,
-        u.name AS host_name,
-        u.email AS host_email
+        COALESCE(NULLIF(TRIM(u.display_name), ''), u.name) AS host_name,
+        u.name AS host_raw_name,
+        u.email AS host_email,
+        u.bio AS host_bio,
+        u.phone AS host_phone_raw,
+        u.allow_public_whatsapp AS host_allow_public_whatsapp
       FROM properties p
       LEFT JOIN users u ON p.host_id = u.id
       WHERE p.id = ${id}
@@ -518,11 +527,33 @@ export async function fetchPropertyById(id: string) {
       ORDER BY is_primary DESC, display_order ASC, created_at ASC
     `;
 
-    const property = propertyData.rows[0];
+    const row = propertyData.rows[0];
+    const isPromoHost =
+      Boolean(row.host_allow_public_whatsapp) ||
+      (isFounderPromoHostName(row.host_raw_name) &&
+        row.host_allow_public_whatsapp !== false);
+
+    const publicWhatsapp = isPromoHost
+      ? String(row.host_phone_raw || '').trim() ||
+        (isFounderPromoHostName(row.host_raw_name)
+          ? DEFAULT_PROMO_HOST_PHONE
+          : null)
+      : null;
+
+    const {
+      host_raw_name: _rawName,
+      host_phone_raw: _rawPhone,
+      host_allow_public_whatsapp: _allowPromo,
+      ...safeProperty
+    } = row;
+    void _rawName;
+    void _rawPhone;
+    void _allowPromo;
 
     return {
-      ...property,
-      images: imagesData.rows
+      ...safeProperty,
+      host_public_whatsapp: publicWhatsapp,
+      images: imagesData.rows,
     } as PropertyDetail;
   } catch (error) {
     console.error('Database Error:', error);
@@ -628,7 +659,10 @@ export async function fetchAllPropertiesForAdmin() {
 export async function fetchHostStats(hostId: string) {
   noStore();
   try {
-    await ensureDynamicPricingSchema();
+    await Promise.all([
+      ensureDynamicPricingSchema(),
+      ensureUserProfileSchema(),
+    ]);
     // 1. Ganancias brutas, comisión EcoBooking (10%) e ingresos netos del anfitrión (90%)
     const earningsData = await sql`
       SELECT
@@ -662,6 +696,7 @@ export async function fetchHostStats(hostId: string) {
     const totalBookings = Number(bookingsCountData.rows[0].count) || 0;
 
     // 4. Lista de reservas con desglose de comisión (10%) y pago neto al anfitrión
+    // Privacidad: el teléfono del huésped solo se comparte cuando la reserva está confirmada
     const bookingsData = await sql`
       SELECT 
         b.id,
@@ -669,6 +704,7 @@ export async function fetchHostStats(hostId: string) {
         b.guest_id,
         p.title AS property_title,
         u.name AS guest_name,
+        CASE WHEN b.status = 'confirmed' THEN u.phone ELSE NULL END AS guest_phone,
         b.start_date,
         b.end_date,
         b.total_price,
@@ -736,11 +772,69 @@ export async function fetchLatestBookings() {
 
 export async function getUser(email: string) {
   try {
+    await ensureUserProfileSchema();
     const user = await sql<User>`SELECT * FROM users WHERE email=${email}`;
     return user.rows[0];
   } catch (error) {
     console.error('Failed to fetch user:', error);
     throw new Error('Failed to fetch user.');
+  }
+}
+
+export async function fetchUserProfile(
+  userId?: string | null,
+  fallbackEmail?: string | null
+): Promise<Omit<User, 'password'> | null> {
+  noStore();
+  try {
+    await ensureUserProfileSchema();
+    if (userId && UUID_REGEX.test(userId)) {
+      const res = await sql<Omit<User, 'password'>>`
+        SELECT
+          id,
+          name,
+          email,
+          role,
+          phone,
+          phone_country,
+          display_name,
+          bio,
+          COALESCE(allow_public_whatsapp, false) AS allow_public_whatsapp,
+          created_at,
+          updated_at
+        FROM users
+        WHERE id = ${userId}
+        LIMIT 1
+      `;
+      if (res.rows[0]) return res.rows[0];
+    }
+
+    if (fallbackEmail && fallbackEmail.trim()) {
+      const normalized = fallbackEmail.trim().toLowerCase();
+      const res = await sql<Omit<User, 'password'>>`
+        SELECT
+          id,
+          name,
+          email,
+          role,
+          phone,
+          phone_country,
+          display_name,
+          bio,
+          COALESCE(allow_public_whatsapp, false) AS allow_public_whatsapp,
+          created_at,
+          updated_at
+        FROM users
+        WHERE LOWER(email) = ${normalized}
+        LIMIT 1
+      `;
+      if (res.rows[0]) return res.rows[0];
+    }
+
+    return null;
+  } catch (error) {
+    console.error('Failed to fetch user profile:', error);
+    return null;
   }
 }
 
@@ -785,6 +879,7 @@ export async function fetchGuestBookings(guestId: string) {
     return [];
   }
   try {
+    await ensureUserProfileSchema();
     const data = await sql<FormattedBooking>`
       SELECT 
         b.id,
@@ -799,6 +894,8 @@ export async function fetchGuestBookings(guestId: string) {
         p.city AS property_city,
         u.name AS guest_name,
         u.email AS guest_email,
+        COALESCE(NULLIF(TRIM(hu.display_name), ''), hu.name) AS host_name,
+        CASE WHEN b.status = 'confirmed' THEN hu.phone ELSE NULL END AS host_phone,
         (
           SELECT i.url
           FROM images i
@@ -809,6 +906,7 @@ export async function fetchGuestBookings(guestId: string) {
       FROM bookings b
       JOIN properties p ON b.property_id = p.id
       JOIN users u ON b.guest_id = u.id
+      LEFT JOIN users hu ON p.host_id = hu.id
       WHERE b.guest_id = ${guestId}
       ORDER BY b.created_at DESC
     `;

@@ -46,6 +46,8 @@ import BedsSelector from '@/app/ui/beds/beds-selector';
 import { normalizeBedsConfig } from '@/app/lib/beds';
 import { useCurrency } from '@/app/ui/currency-context';
 import { translateCategoryLabel } from '@/app/lib/i18n';
+import { buildWhatsAppUrl, formatPhoneDisplay } from '@/app/lib/phone';
+import { PhoneIcon } from '@heroicons/react/24/outline';
 import {
   ALL_COLOMBIA_DESTINATIONS,
   COLOMBIA_TOURISTIC_DESTINATIONS,
@@ -103,6 +105,7 @@ export type HostStats = {
     guest_id: string;
     property_title: string;
     guest_name: string;
+    guest_phone?: string | null;
     start_date: string;
     end_date: string;
     total_price: number;
@@ -117,10 +120,12 @@ export default function DashboardClient({
   properties,
   stats,
   hostId,
+  hostHasPhone = true,
 }: {
   properties: HostProperty[];
   stats: HostStats;
   hostId: string;
+  hostHasPhone?: boolean;
 }) {
   const router = useRouter();
   const { locale } = useCurrency();
@@ -591,6 +596,32 @@ export default function DashboardClient({
 
   return (
     <div className={`space-y-8 animate-in fade-in duration-300 ${isPending ? 'opacity-70 pointer-events-none' : ''}`}>
+      {!hostHasPhone && (
+        <div className="p-4 rounded-2xl bg-amber-50 dark:bg-amber-950/60 border border-amber-300 dark:border-amber-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-amber-950 dark:text-amber-100">
+          <div className="flex items-start gap-2.5 text-xs">
+            <PhoneIcon className="w-5 h-5 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
+            <div>
+              <p className="font-extrabold">
+                {isEn
+                  ? 'Host WhatsApp / Phone Required'
+                  : 'Teléfono / WhatsApp obligatorio para anfitriones'}
+              </p>
+              <p className="text-[11px] text-amber-800 dark:text-amber-200 mt-0.5">
+                {isEn
+                  ? 'Please register your WhatsApp phone number in My Profile before publishing properties. It will only be shared with guests once a booking is confirmed.'
+                  : 'Registra tu número de WhatsApp en Mi Perfil para poder publicar alojamientos. Solo se compartirá con el huésped cuando su reserva esté confirmada.'}
+              </p>
+            </div>
+          </div>
+          <Link
+            href="/perfil"
+            className="px-4 py-2 rounded-xl bg-amber-900 hover:bg-amber-950 text-white text-xs font-extrabold whitespace-nowrap shrink-0 text-center transition-colors"
+          >
+            {isEn ? 'Complete Profile →' : 'Completar Perfil →'}
+          </Link>
+        </div>
+      )}
+
       {/* Sección Hero / Título */}
       <div className="bg-slate-900 rounded-3xl p-6 sm:p-8 text-white relative overflow-hidden border border-slate-800 shadow-md">
         <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
@@ -960,21 +991,44 @@ export default function DashboardClient({
                       </span>
                     </td>
                     <td className="p-4 text-right">
-                      <button
-                        type="button"
-                        onClick={() => handleMessageGuest(b)}
-                        disabled={openingChatBookingId === b.id || !b.property_id || !b.guest_id}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-emerald-600 disabled:opacity-45 text-white text-[11px] font-bold transition-colors"
-                      >
-                        <ChatBubbleLeftRightIcon className="w-3.5 h-3.5" />
-                        <span>
-                          {openingChatBookingId === b.id
-                            ? isEn
-                              ? 'Opening...'
-                              : 'Abriendo...'
-                            : 'Chat'}
-                        </span>
-                      </button>
+                      <div className="inline-flex flex-wrap items-center justify-end gap-1.5">
+                        {b.status === 'confirmed' && b.guest_phone && (
+                          <a
+                            href={buildWhatsAppUrl(
+                              b.guest_phone,
+                              isEn
+                                ? `Hi ${b.guest_name}, I'm your EcoBooking host for "${b.property_title}" (${formatDate(b.start_date)} - ${formatDate(b.end_date)}).`
+                                : `Hola ${b.guest_name}, soy tu anfitrión en EcoBooking para "${b.property_title}" (${formatDate(b.start_date)} - ${formatDate(b.end_date)}).`
+                            )}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={
+                              isEn
+                                ? 'Open guest WhatsApp (confirmed booking)'
+                                : 'Abrir WhatsApp del huésped (reserva confirmada)'
+                            }
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 hover:bg-emerald-100 dark:hover:bg-emerald-900/60 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-[11px] font-bold transition-colors whitespace-nowrap"
+                          >
+                            <PhoneIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <span>{formatPhoneDisplay(b.guest_phone)}</span>
+                          </a>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => handleMessageGuest(b)}
+                          disabled={openingChatBookingId === b.id || !b.property_id || !b.guest_id}
+                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-emerald-600 disabled:opacity-45 text-white text-[11px] font-bold transition-colors"
+                        >
+                          <ChatBubbleLeftRightIcon className="w-3.5 h-3.5" />
+                          <span>
+                            {openingChatBookingId === b.id
+                              ? isEn
+                                ? 'Opening...'
+                                : 'Abriendo...'
+                              : 'Chat'}
+                          </span>
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

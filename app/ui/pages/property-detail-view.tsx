@@ -15,16 +15,19 @@ import BookingWidget from '@/app/alojamientos/[id]/booking-widget';
 import ReviewsSection from '@/app/alojamientos/[id]/reviews-section';
 import PropertyGallery from '@/app/alojamientos/[id]/property-gallery';
 import ContactHostButton from '@/app/alojamientos/[id]/contact-host-button';
+import PropertyShareActions from '@/app/alojamientos/[id]/property-share-actions';
 import {
   StarIcon,
   MapPinIcon,
   ChevronLeftIcon,
+  PhoneIcon,
 } from '@heroicons/react/24/solid';
 import PropertyMap from '@/app/ui/map/property-map';
 import PropertyAmenities from '@/app/ui/amenities/property-amenities';
 import PropertyBeds from '@/app/ui/beds/property-beds';
 import BedIcon from '@/app/ui/beds/bed-icon';
 import { getActiveBedItems } from '@/app/lib/beds';
+import { buildWhatsAppUrl, formatPhoneDisplay } from '@/app/lib/phone';
 
 export const getCachedProperty = cache(async (id: string) => fetchPropertyById(id));
 
@@ -51,7 +54,6 @@ export async function buildPropertyMetadata(
   const categoryLabel = translateCategoryLabel(property.category, locale);
   const { title: localizedTitle, description: localizedDescription } =
     getLocalizedPropertyText(property, locale);
-  const activeBeds = getActiveBedItems(property.beds_config, locale);
   const hasEnglishDescription = Boolean(property.description_en?.trim());
 
   const pageTitle = `${localizedTitle} · ${property.city}`;
@@ -59,7 +61,7 @@ export async function buildPropertyMetadata(
     ? `${categoryLabel} in ${property.city}, ${property.country} · Up to ${property.max_guests} guests, ${property.bedrooms} ${property.bedrooms === 1 ? 'bedroom' : 'bedrooms'} & ${property.bathrooms} ${property.bathrooms === 1 ? 'bath' : 'baths'}.`
     : `${property.category} en ${property.city}, ${property.country} · Hasta ${property.max_guests} huéspedes, ${property.bedrooms} ${property.bedrooms === 1 ? 'habitación' : 'habitaciones'} y ${property.bathrooms} ${property.bathrooms === 1 ? 'baño' : 'baños'}.`;
 
-  const socialDescription = isEn
+  const seoDescription = isEn
     ? buildSocialDescription(
         hasEnglishDescription
           ? localizedDescription
@@ -68,6 +70,18 @@ export async function buildPropertyMetadata(
         165
       )
     : buildSocialDescription(localizedDescription, fallbackDescription, 165);
+
+  const promoWhatsappFormatted = property.host_public_whatsapp
+    ? formatPhoneDisplay(property.host_public_whatsapp)
+    : '';
+
+  const socialShareDescription = promoWhatsappFormatted
+    ? buildSocialDescription(
+        `📲 WhatsApp ${promoWhatsappFormatted} · ${seoDescription}`,
+        `📲 WhatsApp ${promoWhatsappFormatted} · ${fallbackDescription}`,
+        180
+      )
+    : seoDescription;
 
   const primaryImage =
     property.images?.find((img) => img.is_primary) || property.images?.[0];
@@ -91,7 +105,7 @@ export async function buildPropertyMetadata(
 
   return {
     title: pageTitle,
-    description: socialDescription,
+    description: seoDescription,
     alternates: {
       canonical: canonicalUrl,
       languages: {
@@ -106,13 +120,13 @@ export async function buildPropertyMetadata(
       siteName: 'EcoBooking',
       url: canonicalUrl,
       title: pageTitle,
-      description: socialDescription,
+      description: socialShareDescription,
       images: [ogImageDescriptor],
     },
     twitter: {
       card: 'summary_large_image',
       title: pageTitle,
-      description: socialDescription,
+      description: socialShareDescription,
       images: [ogImageUrl],
     },
   };
@@ -175,6 +189,20 @@ export default async function PropertyDetailView({
   const { title: localizedTitle, description: localizedDescription } =
     getLocalizedPropertyText(property, locale);
   const activeBeds = getActiveBedItems(property.beds_config, locale);
+  const canonicalUrl = toAbsoluteUrl(
+    isEn ? `/en/alojamientos/${property.id}` : `/alojamientos/${property.id}`
+  );
+  const promoWhatsappFormatted = property.host_public_whatsapp
+    ? formatPhoneDisplay(property.host_public_whatsapp)
+    : '';
+  const directWhatsappHref = property.host_public_whatsapp
+    ? buildWhatsAppUrl(
+        property.host_public_whatsapp,
+        isEn
+          ? `Hi! I'm interested in "${localizedTitle}" in ${property.city}: ${canonicalUrl}`
+          : `¡Hola! Me interesa el alojamiento "${localizedTitle}" en ${property.city}: ${canonicalUrl}`
+      )
+    : '';
 
   return (
     <div className="max-w-6xl mx-auto py-8 px-4 sm:px-6 lg:px-8 space-y-8 animate-in fade-in duration-500">
@@ -198,8 +226,8 @@ export default async function PropertyDetailView({
         </div>
       )}
 
-      {/* Botón Volver */}
-      <div>
+      {/* Botón Volver y Acciones de Compartir */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
           href={isEn ? '/en' : '/'}
           className="inline-flex items-center text-sm font-semibold text-emerald-600 hover:text-emerald-700 transition-colors"
@@ -207,6 +235,14 @@ export default async function PropertyDetailView({
           <ChevronLeftIcon className="w-4 h-4 mr-1" />
           {isEn ? 'Back to home' : 'Volver a inicio'}
         </Link>
+
+        <PropertyShareActions
+          title={localizedTitle}
+          city={property.city}
+          canonicalUrl={canonicalUrl}
+          publicWhatsapp={property.host_public_whatsapp}
+          isEn={isEn}
+        />
       </div>
 
       {/* Título y Header */}
@@ -298,8 +334,24 @@ export default async function PropertyDetailView({
                   </span>
                 ))}
               </div>
+              {property.host_bio && (
+                <p className="mt-2.5 text-xs text-slate-500 dark:text-slate-400 leading-relaxed max-w-xl">
+                  {property.host_bio}
+                </p>
+              )}
             </div>
-            <div className="flex items-center gap-3 shrink-0">
+            <div className="flex flex-wrap items-center gap-2.5 shrink-0">
+              {directWhatsappHref && promoWhatsappFormatted && (
+                <a
+                  href={directWhatsappHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm transition-colors whitespace-nowrap"
+                >
+                  <PhoneIcon className="w-4 h-4 shrink-0" />
+                  <span>WhatsApp {promoWhatsappFormatted}</span>
+                </a>
+              )}
               <ContactHostButton
                 propertyId={property.id}
                 propertyTitle={localizedTitle}

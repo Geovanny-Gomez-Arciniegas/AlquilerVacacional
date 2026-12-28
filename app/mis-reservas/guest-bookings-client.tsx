@@ -9,6 +9,7 @@ import { cancelBooking } from '@/app/lib/actions';
 import { formatDateToLocal } from '@/app/lib/utils';
 import { useCurrency } from '@/app/ui/currency-context';
 import { getLocalizedPropertyPath } from '@/app/lib/i18n';
+import { buildWhatsAppUrl, formatPhoneDisplay } from '@/app/lib/phone';
 import { 
   CalendarIcon, 
   MapPinIcon, 
@@ -16,7 +17,9 @@ import {
   XCircleIcon,
   ClockIcon,
   ChevronRightIcon,
-  ChatBubbleLeftRightIcon
+  ChatBubbleLeftRightIcon,
+  PhoneIcon,
+  LockClosedIcon,
 } from '@heroicons/react/24/outline';
 
 interface GuestBookingsClientProps {
@@ -173,6 +176,36 @@ export default function GuestBookingsClient({ bookings }: GuestBookingsClientPro
                     <div className="text-xs text-slate-600 dark:text-slate-300 pt-1">
                       <span className="font-semibold">{formatDate(b.start_date)}</span> - <span className="font-semibold">{formatDate(b.end_date)}</span>
                     </div>
+                    {b.status === 'confirmed' && b.host_phone ? (
+                      <div className="pt-1.5">
+                        <a
+                          href={buildWhatsAppUrl(
+                            b.host_phone,
+                            isEn
+                              ? `Hi${b.host_name ? ` ${b.host_name}` : ''}! I have a confirmed booking on EcoBooking for "${b.property_title}" (${formatDate(b.start_date)} - ${formatDate(b.end_date)}).`
+                              : `¡Hola${b.host_name ? ` ${b.host_name}` : ''}! Tengo una reserva confirmada en EcoBooking para "${b.property_title}" (${formatDate(b.start_date)} - ${formatDate(b.end_date)}).`
+                          )}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 dark:bg-emerald-950/70 hover:bg-emerald-100 dark:hover:bg-emerald-900/70 border border-emerald-200 dark:border-emerald-800 text-emerald-800 dark:text-emerald-200 text-xs font-extrabold transition-colors"
+                        >
+                          <PhoneIcon className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                          <span>
+                            WhatsApp{b.host_name ? ` (${b.host_name})` : ''}:{' '}
+                            {formatPhoneDisplay(b.host_phone)}
+                          </span>
+                        </a>
+                      </div>
+                    ) : b.status === 'pending' ? (
+                      <p className="text-[11px] text-slate-400 dark:text-slate-500 flex items-center gap-1 pt-1">
+                        <LockClosedIcon className="w-3 h-3 shrink-0" />
+                        <span>
+                          {isEn
+                            ? "Host's direct WhatsApp unlocks once booking is confirmed."
+                            : 'El WhatsApp directo del anfitrión se habilita al confirmarse la reserva.'}
+                        </span>
+                      </p>
+                    ) : null}
                   </div>
                 </div>
 

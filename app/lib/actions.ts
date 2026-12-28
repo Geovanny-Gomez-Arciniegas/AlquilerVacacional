@@ -15,6 +15,8 @@ import { normalizeBedsConfig } from './beds';
 import { fetchPropertyPricingBundle, fetchUserReviewEligibility } from './data';
 import { calculateStayQuote } from './pricing-engine';
 import { ensureDynamicPricingSchema } from './pricing-schema';
+import { ensureUserProfileSchema } from './user-profile';
+import { isFounderPromoHostName, normalizePhoneInput } from './phone';
 import { recordBookingSystemMessage } from './messaging';
 import { addDaysToDateString, formatDateSpanish, getNightsBetween } from './utils';
 import { normalizeAmenityList } from './amenities';
@@ -33,6 +35,20 @@ import {
 } from './definitions';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+async function assertHostHasPhone(hostId: string): Promise<void> {
+  if (!hostId || !UUID_REGEX.test(hostId)) return;
+  await ensureUserProfileSchema();
+  const res = await sql`
+    SELECT phone FROM users WHERE id = ${hostId} LIMIT 1
+  `;
+  const phone = String(res.rows[0]?.phone || '').trim();
+  if (!phone) {
+    throw new Error(
+      'Como anfitrión debes registrar tu teléfono / WhatsApp en "Mi Perfil" (/perfil) antes de publicar un alojamiento.'
+    );
+  }
+}
 
 function toPgTextArray(items: string[]): string {
   const escaped = normalizeAmenityList(items).map(
@@ -217,6 +233,9 @@ export async function createProperty(formData: FormData, hostId: string) {
     }
 
     const isPublished = formData.get('isPublished') !== 'false';
+    if (isPublished) {
+      await assertHostHasPhone(hostId);
+    }
 
     const insertedProperty = await sql`
       INSERT INTO properties (host_id, title, title_en, description, description_en, city, country, address, latitude, longitude, category, price_per_night, cleaning_fee, max_guests, bedrooms, bathrooms, amenities, beds_config, rating, inventory_unit_id, is_published)
@@ -242,9 +261,9 @@ export async function createProperty(formData: FormData, hostId: string) {
         await notifyPropertyIndexNow(String(propertyId));
       });
     }
-  } catch (error) {
+  } catch (error: any) {
     console.error('Database Error:', error);
-    throw new Error('Failed to create property.');
+    throw new Error(error?.message || 'Failed to create property.');
   }
 }
 
@@ -378,6 +397,10 @@ export async function updateProperty(id: string, formData: FormData) {
     const nextIsPublished =
       rawIsPublished !== null ? rawIsPublished !== 'false' : null;
 
+    if (nextIsPublished === true && currentHostId) {
+      await assertHostHasPhone(currentHostId);
+    }
+
     await sql`
       UPDATE properties
       SET 
@@ -443,6 +466,14 @@ export async function updateProperty(id: string, formData: FormData) {
 export async function togglePropertyPublish(propertyId: string, isPublished: boolean) {
   await assertHostCanManageProperty(propertyId);
   await ensureDynamicPricingSchema();
+
+  if (isPublished) {
+    const propRes = await sql`SELECT host_id FROM properties WHERE id = ${propertyId} LIMIT 1`;
+    const propHostId = String(propRes.rows[0]?.host_id || '');
+    if (propHostId) {
+      await assertHostHasPhone(propHostId);
+    }
+  }
 
   await sql`
     UPDATE properties
@@ -861,6 +892,8 @@ export async function registerUser(formData: FormData) {
   const rawEmail = (formData.get('email') as string) || '';
   const password = (formData.get('password') as string) || '';
   const rawRole = (formData.get('role') as string) || 'guest';
+  const rawPhoneCountry = ((formData.get('phoneCountry') as string) || '+57').trim();
+  const rawPhoneNumber = ((formData.get('phoneNumber') as string) || '').trim();
 
   if (!ALLOW_HOST_REGISTRATION && rawRole === 'host') {
     return {
@@ -880,7 +913,25 @@ export async function registerUser(formData: FormData) {
     return { error: 'La contraseña debe tener al menos 6 caracteres.' };
   }
 
+  let normalizedPhone: string | null = null;
+  if (role === 'host') {
+    normalizedPhone = normalizePhoneInput(rawPhoneCountry, rawPhoneNumber);
+    if (!normalizedPhone) {
+      return {
+        error: 'El número de teléfono / WhatsApp es obligatorio para los anfitriones.',
+      };
+    }
+  } else if (rawPhoneNumber) {
+    normalizedPhone = normalizePhoneInput(rawPhoneCountry, rawPhoneNumber);
+    if (!normalizedPhone) {
+      return {
+        error: 'Ingresa un número de teléfono válido (solo dígitos locales).',
+      };
+    }
+  }
+
   try {
+    await ensureUserProfileSchema();
     const existingUser = await sql`
       SELECT id FROM users WHERE LOWER(email) = ${email} LIMIT 1
     `;
@@ -891,8 +942,8 @@ export async function registerUser(formData: FormData) {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     const inserted = await sql`
-      INSERT INTO users (name, email, password, role)
-      VALUES (${name}, ${email}, ${hashedPassword}, ${role})
+      INSERT INTO users (name, email, password, role, phone, phone_country)
+      VALUES (${name}, ${email}, ${hashedPassword}, ${role}, ${normalizedPhone}, ${rawPhoneCountry})
       ON CONFLICT (email) DO NOTHING
       RETURNING id
     `;
@@ -908,6 +959,194 @@ export async function registerUser(formData: FormData) {
     }
     console.error('Error al registrar usuario:', error);
     return { error: 'Ocurrió un error al crear la cuenta. Inténtalo de nuevo.' };
+  }
+}
+
+async function resolveAuthenticatedUserRow() {
+  const session = await auth();
+  if (!session?.user) {
+    return null;
+  }
+  await ensureUserProfileSchema();
+
+  const sessionId = String((session.user as { id?: string }).id || '');
+  if (sessionId && UUID_REGEX.test(sessionId)) {
+    const byId = await sql`
+      SELECT id, name, email, password, role, phone, phone_country, display_name, bio, COALESCE(allow_public_whatsapp, false) AS allow_public_whatsapp
+      FROM users
+      WHERE id = ${sessionId}
+      LIMIT 1
+    `;
+    if (byId.rows[0]) return byId.rows[0];
+  }
+
+  if (session.user.email) {
+    const normalizedEmail = session.user.email.trim().toLowerCase();
+    const byEmail = await sql`
+      SELECT id, name, email, password, role, phone, phone_country, display_name, bio, COALESCE(allow_public_whatsapp, false) AS allow_public_whatsapp
+      FROM users
+      WHERE LOWER(email) = ${normalizedEmail}
+      LIMIT 1
+    `;
+    if (byEmail.rows[0]) return byEmail.rows[0];
+  }
+
+  return null;
+}
+
+export async function updateUserProfile(formData: FormData): Promise<{
+  ok: boolean;
+  errorCode?:
+    | 'unauthorized'
+    | 'invalid_name'
+    | 'invalid_email'
+    | 'email_taken'
+    | 'phone_required_host'
+    | 'invalid_phone'
+    | 'server_error';
+}> {
+  try {
+    const currentUser = await resolveAuthenticatedUserRow();
+    if (!currentUser) {
+      return { ok: false, errorCode: 'unauthorized' };
+    }
+
+    const userId = String(currentUser.id);
+    const role = String(currentUser.role || 'guest');
+    const isHostOrAdmin = role === 'host' || role === 'admin';
+    const isFounder = isFounderPromoHostName(String(currentUser.name || ''));
+
+    const name = String(formData.get('name') || '').trim();
+    const email = String(formData.get('email') || '').trim().toLowerCase();
+    const phoneCountry = String(formData.get('phoneCountry') || '+57').trim() || '+57';
+    const phoneNumber = String(formData.get('phoneNumber') || '').trim();
+    const displayNameRaw = String(formData.get('displayName') || '').trim();
+    const bioRaw = String(formData.get('bio') || '').trim();
+
+    if (name.length < 2) {
+      return { ok: false, errorCode: 'invalid_name' };
+    }
+
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(email)) {
+      return { ok: false, errorCode: 'invalid_email' };
+    }
+
+    const duplicateEmail = await sql`
+      SELECT id FROM users WHERE LOWER(email) = ${email} AND id != ${userId} LIMIT 1
+    `;
+    if (duplicateEmail.rows.length > 0) {
+      return { ok: false, errorCode: 'email_taken' };
+    }
+
+    let normalizedPhone: string | null = null;
+    const mustRequirePhone = role === 'host' || isFounder;
+    if (mustRequirePhone) {
+      normalizedPhone = normalizePhoneInput(phoneCountry, phoneNumber);
+      if (!normalizedPhone) {
+        return { ok: false, errorCode: 'phone_required_host' };
+      }
+    } else if (phoneNumber) {
+      normalizedPhone = normalizePhoneInput(phoneCountry, phoneNumber);
+      if (!normalizedPhone) {
+        return { ok: false, errorCode: 'invalid_phone' };
+      }
+    }
+
+    const displayName = isHostOrAdmin ? (displayNameRaw.slice(0, 150) || null) : null;
+    const bio = isHostOrAdmin ? (bioRaw.slice(0, 600) || null) : null;
+
+    const canConfigurePromoWhatsapp =
+      isFounder || role === 'admin' || Boolean(currentUser.allow_public_whatsapp);
+    const nextAllowPublicWhatsapp = canConfigurePromoWhatsapp
+      ? formData.has('allowPublicWhatsapp')
+        ? formData.get('allowPublicWhatsapp') === 'true'
+        : Boolean(currentUser.allow_public_whatsapp)
+      : false;
+
+    await sql`
+      UPDATE users
+      SET
+        name = ${name},
+        email = ${email},
+        phone = ${normalizedPhone},
+        phone_country = ${phoneCountry},
+        display_name = ${displayName},
+        bio = ${bio},
+        allow_public_whatsapp = ${nextAllowPublicWhatsapp},
+        updated_at = NOW()
+      WHERE id = ${userId}
+    `;
+
+    revalidatePath('/perfil');
+    revalidatePath('/host');
+    revalidatePath('/mis-reservas');
+    revalidatePath('/');
+    revalidatePath('/en');
+
+    return { ok: true };
+  } catch (error) {
+    console.error('Error updating user profile:', error);
+    return { ok: false, errorCode: 'server_error' };
+  }
+}
+
+export async function changeUserPassword(formData: FormData): Promise<{
+  ok: boolean;
+  errorCode?:
+    | 'unauthorized'
+    | 'wrong_current_password'
+    | 'password_too_short'
+    | 'passwords_mismatch'
+    | 'same_password'
+    | 'server_error';
+}> {
+  try {
+    const currentUser = await resolveAuthenticatedUserRow();
+    if (!currentUser || !currentUser.password) {
+      return { ok: false, errorCode: 'unauthorized' };
+    }
+
+    const currentPassword = String(formData.get('currentPassword') || '');
+    const newPassword = String(formData.get('newPassword') || '');
+    const confirmPassword = String(formData.get('confirmPassword') || '');
+
+    const matchesCurrent = await bcrypt.compare(
+      currentPassword,
+      String(currentUser.password)
+    );
+    if (!matchesCurrent) {
+      return { ok: false, errorCode: 'wrong_current_password' };
+    }
+
+    if (newPassword.length < 8) {
+      return { ok: false, errorCode: 'password_too_short' };
+    }
+
+    if (newPassword !== confirmPassword) {
+      return { ok: false, errorCode: 'passwords_mismatch' };
+    }
+
+    const isSameAsOld = await bcrypt.compare(
+      newPassword,
+      String(currentUser.password)
+    );
+    if (isSameAsOld) {
+      return { ok: false, errorCode: 'same_password' };
+    }
+
+    const hashedNew = await bcrypt.hash(newPassword, 10);
+    await sql`
+      UPDATE users
+      SET password = ${hashedNew}, updated_at = NOW()
+      WHERE id = ${String(currentUser.id)}
+    `;
+
+    revalidatePath('/perfil');
+    return { ok: true };
+  } catch (error) {
+    console.error('Error changing password:', error);
+    return { ok: false, errorCode: 'server_error' };
   }
 }
 

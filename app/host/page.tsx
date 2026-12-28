@@ -1,4 +1,4 @@
-import { fetchHostProperties, fetchHostStats } from '@/app/lib/data';
+import { fetchHostProperties, fetchHostStats, fetchUserProfile } from '@/app/lib/data';
 import DashboardClient from './dashboard-client';
 import { auth } from '@/auth';
 import { redirect } from 'next/navigation';
@@ -23,8 +23,13 @@ export default async function HostDashboardPage() {
     throw new Error('Host ID not found');
   }
 
-  const properties = await fetchHostProperties(hostId);
-  const stats = await fetchHostStats(hostId);
+  const [properties, stats, hostProfile] = await Promise.all([
+    fetchHostProperties(hostId),
+    fetchHostStats(hostId),
+    fetchUserProfile(hostId, session.user.email),
+  ]);
+
+  const hostHasPhone = Boolean(hostProfile?.phone && String(hostProfile.phone).trim());
 
   const safeStats = {
     ...stats,
@@ -37,6 +42,7 @@ export default async function HostDashboardPage() {
       guest_id: String(b.guest_id || ''),
       property_title: String(b.property_title),
       guest_name: String(b.guest_name),
+      guest_phone: b.guest_phone ? String(b.guest_phone) : null,
       start_date: new Date(b.start_date).toISOString(),
       end_date: new Date(b.end_date).toISOString(),
       total_price: Number(b.total_price) || 0,
@@ -48,6 +54,11 @@ export default async function HostDashboardPage() {
   };
 
   return (
-    <DashboardClient properties={properties} stats={safeStats} hostId={hostId} />
+    <DashboardClient
+      properties={properties}
+      stats={safeStats}
+      hostId={hostId}
+      hostHasPhone={hostHasPhone}
+    />
   );
 }

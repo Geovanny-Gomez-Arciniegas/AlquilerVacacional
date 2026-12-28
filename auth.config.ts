@@ -14,6 +14,7 @@ export const authConfig = {
       const isHostRoute = pathname.startsWith('/host');
       const isBookingsRoute = pathname.startsWith('/mis-reservas');
       const isMessagesRoute = pathname.startsWith('/mensajes');
+      const isProfileRoute = pathname.startsWith('/perfil');
       const isDashboardRoute = pathname.startsWith('/dashboard');
       const isLoginRoute = pathname.startsWith('/login');
 
@@ -26,8 +27,8 @@ export const authConfig = {
         return true;
       }
 
-      // 2. Rutas de Reservas, Mensajes y Dashboard
-      if (isBookingsRoute || isMessagesRoute || isDashboardRoute) {
+      // 2. Rutas de Reservas, Mensajes, Perfil y Dashboard
+      if (isBookingsRoute || isMessagesRoute || isProfileRoute || isDashboardRoute) {
         if (!isLoggedIn) return false;
         return true;
       }
