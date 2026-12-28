@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import Image from 'next/image';
+import { useCurrency } from '@/app/ui/currency-context';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -26,6 +27,8 @@ export default function SortableImageGrid({
 }: SortableImageGridProps) {
   const [draggedIndex, setDraggedIndex] = useState<number | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
 
   if (images.length === 0) return null;
 
@@ -111,11 +114,13 @@ export default function SortableImageGrid({
     <div className="space-y-2.5 pt-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[10px] uppercase font-bold text-slate-500">
-          Fotos del carrusel ({images.length})
+          {isEn ? `Carousel photos (${images.length})` : `Fotos del carrusel (${images.length})`}
         </p>
         {images.length > 1 && (
           <p className="text-[10px] font-medium text-slate-400">
-            Arrastra o usa ← → para cambiar el orden que verá el huésped
+            {isEn
+              ? 'Drag or use ← → to reorder what guests see first'
+              : 'Arrastra o usa ← → para cambiar el orden que verá el huésped'}
           </p>
         )}
       </div>
@@ -165,7 +170,7 @@ export default function SortableImageGrid({
                     className={`inline-flex items-center gap-1 ${badgePrimaryClass} text-[9px] font-extrabold px-2 py-0.5 rounded-md shadow-sm`}
                   >
                     <StarSolidIcon className="w-2.5 h-2.5 shrink-0" />
-                    <span>#1 Portada</span>
+                    <span>{isEn ? '#1 Cover' : '#1 Portada'}</span>
                   </span>
                 ) : (
                   <div className="flex items-center gap-1">
@@ -178,11 +183,11 @@ export default function SortableImageGrid({
                         e.stopPropagation();
                         handleSetPrimary(idx);
                       }}
-                      title="Mover al inicio como portada"
+                      title={isEn ? 'Set as cover photo' : 'Mover al inicio como portada'}
                       className={`inline-flex items-center gap-0.5 bg-slate-950/70 ${hoverPrimaryClass} text-white text-[9px] font-bold px-1.5 py-0.5 rounded-md backdrop-blur-sm transition-colors`}
                     >
                       <StarIcon className="w-2.5 h-2.5 shrink-0" />
-                      <span className="hidden sm:inline">Portada</span>
+                      <span className="hidden sm:inline">{isEn ? 'Cover' : 'Portada'}</span>
                     </button>
                   </div>
                 )}
@@ -193,8 +198,8 @@ export default function SortableImageGrid({
                     e.stopPropagation();
                     onRemove(idx);
                   }}
-                  title="Eliminar foto"
-                  aria-label={`Eliminar foto ${idx + 1}`}
+                  title={isEn ? 'Remove photo' : 'Eliminar foto'}
+                  aria-label={isEn ? `Remove photo ${idx + 1}` : `Eliminar foto ${idx + 1}`}
                   className="bg-slate-950/70 hover:bg-rose-600 text-white p-1 rounded-full backdrop-blur-sm transition-colors"
                 >
                   <XMarkIcon className="w-3.5 h-3.5" />
@@ -205,11 +210,11 @@ export default function SortableImageGrid({
               {images.length > 1 && (
                 <div className="absolute bottom-1.5 left-1.5 right-1.5 flex items-center justify-between gap-1">
                   <span
-                    title="Arrastra para reordenar"
+                    title={isEn ? 'Drag to reorder' : 'Arrastra para reordenar'}
                     className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-slate-950/60 text-white/90 text-[9px] font-semibold backdrop-blur-sm"
                   >
                     <Bars3Icon className="w-3 h-3" />
-                    <span className="hidden sm:inline">Mover</span>
+                    <span className="hidden sm:inline">{isEn ? 'Move' : 'Mover'}</span>
                   </span>
 
                   <div className="flex items-center gap-1">

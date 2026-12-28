@@ -17,6 +17,7 @@ import {
   createEcoPinIcon,
   MapLayerStyle,
 } from './map-tiles';
+import { useCurrency } from '@/app/ui/currency-context';
 
 interface PropertyMapProps {
   title: string;
@@ -57,6 +58,8 @@ export default function PropertyMap({
   } | null>(null);
 
   const [mapStyle, setMapStyle] = useState<MapLayerStyle>('modern');
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
 
   useEffect(() => {
     let isMounted = true;
@@ -138,12 +141,12 @@ export default function PropertyMap({
           <div className="flex items-center gap-2 mb-1">
             <span className="inline-flex items-center gap-1.5 text-xs font-bold text-emerald-600 dark:text-emerald-400 uppercase tracking-wider">
               <MapIcon className="w-4 h-4" />
-              <span>Ubicación y Entorno</span>
+              <span>{isEn ? 'Location & Surroundings' : 'Ubicación y Entorno'}</span>
             </span>
             {hasExactCoords && (
               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-200 dark:border-emerald-800/60 text-emerald-700 dark:text-emerald-300 text-[10px] font-extrabold">
                 <CheckBadgeIcon className="w-3.5 h-3.5" />
-                Verificada
+                {isEn ? 'Verified' : 'Verificada'}
               </span>
             )}
           </div>
@@ -152,8 +155,12 @@ export default function PropertyMap({
           </h3>
           <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
             {hasExactCoords
-              ? 'Explora las calles, playas y entorno real cambiando entre vista Mapa y Satélite.'
-              : 'Zona aproximada del alojamiento. La dirección exacta se comparte al confirmar la reserva.'}
+              ? isEn
+                ? 'Explore the streets, beaches, and surroundings switching between Map and Satellite views.'
+                : 'Explora las calles, playas y entorno real cambiando entre vista Mapa y Satélite.'
+              : isEn
+                ? 'Approximate area of the property. Exact address is shared once your booking is confirmed.'
+                : 'Zona aproximada del alojamiento. La dirección exacta se comparte al confirmar la reserva.'}
           </p>
         </div>
 
@@ -165,7 +172,7 @@ export default function PropertyMap({
             className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold transition-all shadow-sm"
           >
             <PaperAirplaneIcon className="w-3.5 h-3.5 -rotate-45" />
-            <span>Cómo llegar</span>
+            <span>{isEn ? 'Directions' : 'Cómo llegar'}</span>
           </a>
           <a
             href={directGoogleMapsUrl}
@@ -188,10 +195,10 @@ export default function PropertyMap({
           <button
             type="button"
             onClick={handleRecenter}
-            title="Volver al alojamiento"
+            title={isEn ? 'Recenter on property' : 'Volver al alojamiento'}
             className="px-2.5 py-1.5 rounded-xl bg-white/95 hover:bg-white backdrop-blur-md border border-slate-200 shadow-md text-[11px] font-bold text-slate-700 hover:text-emerald-700 transition-colors"
           >
-            Centrar
+            {isEn ? 'Recenter' : 'Centrar'}
           </button>
 
           <div className="flex items-center bg-white/95 backdrop-blur-md p-1 rounded-xl border border-slate-200 shadow-md text-[11px] font-bold">
@@ -205,7 +212,7 @@ export default function PropertyMap({
               }`}
             >
               <MapIcon className="w-3.5 h-3.5" />
-              <span>Mapa</span>
+              <span>{isEn ? 'Map' : 'Mapa'}</span>
             </button>
             <button
               type="button"
@@ -217,7 +224,7 @@ export default function PropertyMap({
               }`}
             >
               <GlobeAltIcon className="w-3.5 h-3.5" />
-              <span>Satélite</span>
+              <span>{isEn ? 'Satellite' : 'Satélite'}</span>
             </button>
           </div>
         </div>

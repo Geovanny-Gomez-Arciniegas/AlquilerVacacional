@@ -220,15 +220,17 @@ export default function SearchFilters() {
       {/* Badges de Filtros Activos si existen */}
       {(activeFiltersCount > 0 || startDate || endDate || guests > 1) && (
         <div className="flex flex-wrap items-center gap-2 px-1">
-          <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">Filtros aplicados:</span>
+          <span className="text-[11px] text-slate-400 font-bold uppercase tracking-wider">
+            {isEn ? 'Applied filters:' : 'Filtros aplicados:'}
+          </span>
           {startDate && endDate && (
             <span className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-xs font-semibold px-3 py-1 rounded-full flex items-center gap-1">
-              🗓️ {startDate} al {endDate}
+              🗓️ {startDate} {isEn ? 'to' : 'al'} {endDate}
             </span>
           )}
           {guests > 1 && (
             <span className="bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60 text-xs font-semibold px-3 py-1 rounded-full flex items-center gap-1">
-              👥 {guests} huéspedes
+              👥 {guests} {isEn ? 'guests' : 'huéspedes'}
             </span>
           )}
           {minPrice > 0 && (
@@ -241,18 +243,23 @@ export default function SearchFilters() {
               💰 Max: {formatPrice(maxPrice)}
             </span>
           )}
-          {selectedAmenities.map((amenity) => (
-            <span key={amenity} className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60 text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5">
-              <AmenityIcon amenityId={amenity} className="w-3.5 h-3.5 text-teal-700 dark:text-teal-300 shrink-0" />
-              <span>{getAmenityLabel(amenity)}</span>
-            </span>
-          ))}
+          {selectedAmenities.map((amenity) => {
+            const amenityLabel = isEn
+              ? AMENITY_EN_LABELS[amenity]?.label || getAmenityLabel(amenity)
+              : getAmenityLabel(amenity);
+            return (
+              <span key={amenity} className="bg-teal-50 dark:bg-teal-950/60 text-teal-800 dark:text-teal-300 border border-teal-200 dark:border-teal-800/60 text-xs font-semibold px-3 py-1 rounded-full inline-flex items-center gap-1.5">
+                <AmenityIcon amenityId={amenity} className="w-3.5 h-3.5 text-teal-700 dark:text-teal-300 shrink-0" />
+                <span>{amenityLabel}</span>
+              </span>
+            );
+          })}
 
           <button
             onClick={handleResetFilters}
             className="text-xs font-bold text-rose-600 dark:text-rose-400 hover:text-rose-700 dark:hover:text-rose-300 hover:underline ml-2"
           >
-            Limpiar todo
+            {isEn ? 'Clear all' : 'Limpiar todo'}
           </button>
         </div>
       )}
@@ -282,7 +289,7 @@ export default function SearchFilters() {
               {/* Rango de Precios */}
               <div className="space-y-3">
                 <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
-                  Rango de Precio por Noche (COP)
+                  {isEn ? 'Nightly Price Range' : 'Rango de Precio por Noche (COP)'}
                 </label>
                 <div className="flex items-center justify-between text-xs font-black text-emerald-600 dark:text-emerald-400 bg-slate-50 dark:bg-slate-900/70 p-3 rounded-2xl border border-slate-100 dark:border-slate-700">
                   <span>{formatPrice(minPrice)}</span>
@@ -305,7 +312,9 @@ export default function SearchFilters() {
               {/* Habitaciones y Baños */}
               <div className="grid grid-cols-2 gap-4">
                 <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Habitaciones</label>
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                    {isEn ? 'Bedrooms' : 'Habitaciones'}
+                  </label>
                   <div className="flex gap-1">
                     {[0, 1, 2, 3, 4].map((num) => (
                       <button
@@ -318,14 +327,16 @@ export default function SearchFilters() {
                             : 'bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                         }`}
                       >
-                        {num === 0 ? 'Cualquiera' : `${num}+`}
+                        {num === 0 ? (isEn ? 'Any' : 'Cualquiera') : `${num}+`}
                       </button>
                     ))}
                   </div>
                 </div>
 
                 <div className="space-y-2">
-                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Baños</label>
+                  <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                    {isEn ? 'Bathrooms' : 'Baños'}
+                  </label>
                   <div className="flex gap-1">
                     {[0, 1, 2, 3].map((num) => (
                       <button
@@ -338,7 +349,7 @@ export default function SearchFilters() {
                             : 'bg-slate-50 dark:bg-slate-900/70 border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700'
                         }`}
                       >
-                        {num === 0 ? 'Cualquiera' : `${num}+`}
+                        {num === 0 ? (isEn ? 'Any' : 'Cualquiera') : `${num}+`}
                       </button>
                     ))}
                   </div>
@@ -347,7 +358,9 @@ export default function SearchFilters() {
 
               {/* Comodidades */}
               <div className="space-y-3 pt-2">
-                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">Comodidades y Servicios</label>
+                <label className="block text-xs font-bold text-slate-800 dark:text-slate-200 uppercase tracking-wider">
+                  {isEn ? 'Amenities & Services' : 'Comodidades y Servicios'}
+                </label>
                 <div className="grid grid-cols-2 gap-2.5">
                   {FILTER_FEATURED_AMENITY_IDS.map((amenityId) => {
                     const isSelected = selectedAmenities.includes(amenityId);
@@ -390,7 +403,7 @@ export default function SearchFilters() {
                 onClick={handleResetFilters}
                 className="text-xs font-bold text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 underline"
               >
-                Limpiar todo
+                {isEn ? 'Clear all' : 'Limpiar todo'}
               </button>
               <button
                 type="button"

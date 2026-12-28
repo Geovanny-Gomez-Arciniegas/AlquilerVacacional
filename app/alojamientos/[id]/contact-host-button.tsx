@@ -8,8 +8,12 @@ import {
   PaperAirplaneIcon,
   ShieldCheckIcon,
 } from '@heroicons/react/24/outline';
-import { GUEST_STARTER_PROMPTS } from '@/app/lib/messaging-templates';
+import {
+  GUEST_STARTER_PROMPTS,
+  GUEST_STARTER_PROMPTS_EN,
+} from '@/app/lib/messaging-templates';
 import { useCurrency } from '@/app/ui/currency-context';
+import { getLocalizedPropertyPath } from '@/app/lib/i18n';
 
 interface ContactHostButtonProps {
   propertyId: string;
@@ -38,7 +42,9 @@ export default function ContactHostButton({
 
   const handleOpen = () => {
     if (!isLoggedIn) {
-      router.push(`/login?callbackUrl=${encodeURIComponent(`/alojamientos/${propertyId}`)}`);
+      router.push(
+        `/login?callbackUrl=${encodeURIComponent(getLocalizedPropertyPath(propertyId, locale))}`
+      );
       return;
     }
     setError('');
@@ -65,14 +71,21 @@ export default function ContactHostButton({
 
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.conversationId) {
-        throw new Error(data?.error || 'No se pudo enviar tu mensaje.');
+        throw new Error(
+          data?.error || (isEn ? 'Could not send your message.' : 'No se pudo enviar tu mensaje.')
+        );
       }
 
       setIsOpen(false);
       setMessage('');
       router.push(`/mensajes?c=${data.conversationId}`);
     } catch (err: any) {
-      setError(err?.message || 'Error al enviar el mensaje. Inténtalo de nuevo.');
+      setError(
+        err?.message ||
+          (isEn
+            ? 'Error sending message. Please try again.'
+            : 'Error al enviar el mensaje. Inténtalo de nuevo.')
+      );
     } finally {
       setSending(false);
     }
@@ -93,24 +106,24 @@ export default function ContactHostButton({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Enviar mensaje a ${hostName}`}
+          aria-label={isEn ? `Send message to ${hostName}` : `Enviar mensaje a ${hostName}`}
           className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-sm p-4 animate-in fade-in duration-150"
         >
           <div className="bg-white dark:bg-slate-800 rounded-3xl w-full max-w-lg overflow-hidden shadow-2xl border border-slate-100 dark:border-slate-700">
             <div className="px-6 py-4 bg-slate-900 text-white flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <span className="text-[10px] font-extrabold uppercase tracking-widest text-emerald-400">
-                  Mensaje Directo
+                  {isEn ? 'Direct Message' : 'Mensaje Directo'}
                 </span>
                 <h3 className="text-base font-extrabold truncate">
-                  Escribir a {hostName}
+                  {isEn ? `Message ${hostName}` : `Escribir a ${hostName}`}
                 </h3>
                 <p className="text-[11px] text-slate-300 truncate">{propertyTitle}</p>
               </div>
               <button
                 type="button"
                 onClick={() => setIsOpen(false)}
-                aria-label="Cerrar"
+                aria-label={isEn ? 'Close' : 'Cerrar'}
                 className="p-1.5 rounded-full text-slate-400 hover:text-white hover:bg-slate-800"
               >
                 <XMarkIcon className="w-5 h-5" />
@@ -121,16 +134,18 @@ export default function ContactHostButton({
               <div className="p-3 rounded-2xl bg-amber-50 dark:bg-amber-950/50 border border-amber-200/80 dark:border-amber-800/60 flex items-start gap-2.5 text-[11px] text-amber-900 dark:text-amber-200 leading-relaxed">
                 <ShieldCheckIcon className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
                 <span>
-                  Para proteger a huéspedes y anfitriones, realiza tus consultas y reservas dentro de EcoBooking. Teléfonos, correos y enlaces externos se habilitan al confirmar la reserva.
+                  {isEn
+                    ? 'To protect guests and hosts, keep your inquiries and bookings on EcoBooking. Phone numbers, emails, and external links are enabled once your booking is confirmed.'
+                    : 'Para proteger a huéspedes y anfitriones, realiza tus consultas y reservas dentro de EcoBooking. Teléfonos, correos y enlaces externos se habilitan al confirmar la reserva.'}
                 </span>
               </div>
 
               <div className="space-y-2">
                 <span className="text-[11px] font-bold text-slate-500 dark:text-slate-400">
-                  Preguntas sugeridas (clic para usar):
+                  {isEn ? 'Suggested questions (click to use):' : 'Preguntas sugeridas (clic para usar):'}
                 </span>
                 <div className="flex flex-wrap gap-1.5">
-                  {GUEST_STARTER_PROMPTS.map((q, idx) => (
+                  {(isEn ? GUEST_STARTER_PROMPTS_EN : GUEST_STARTER_PROMPTS).map((q, idx) => (
                     <button
                       key={idx}
                       type="button"
@@ -145,7 +160,7 @@ export default function ContactHostButton({
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1.5">
-                  Tu mensaje para {hostName} *
+                  {isEn ? `Your message for ${hostName} *` : `Tu mensaje para ${hostName} *`}
                 </label>
                 <textarea
                   required
@@ -153,7 +168,11 @@ export default function ContactHostButton({
                   maxLength={2000}
                   value={message}
                   onChange={(e) => setMessage(e.target.value)}
-                  placeholder="Cuéntale tus fechas aproximadas, número de personas o cualquier pregunta sobre el alojamiento..."
+                  placeholder={
+                    isEn
+                      ? 'Share your approximate dates, number of guests, or any question about the stay...'
+                      : 'Cuéntale tus fechas aproximadas, número de personas o cualquier pregunta sobre el alojamiento...'
+                  }
                   className="w-full px-3.5 py-2.5 bg-white dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs sm:text-sm text-slate-800 dark:text-slate-100 placeholder:text-slate-400 dark:placeholder:text-slate-500 focus:outline-none focus:border-emerald-400"
                 />
               </div>
@@ -170,7 +189,7 @@ export default function ContactHostButton({
                   onClick={() => setIsOpen(false)}
                   className="px-4 py-2.5 rounded-xl border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700"
                 >
-                  Cancelar
+                  {isEn ? 'Cancel' : 'Cancelar'}
                 </button>
                 <button
                   type="submit"
@@ -178,7 +197,15 @@ export default function ContactHostButton({
                   className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors"
                 >
                   <PaperAirplaneIcon className="w-4 h-4" />
-                  <span>{sending ? 'Enviando...' : 'Enviar mensaje'}</span>
+                  <span>
+                    {sending
+                      ? isEn
+                        ? 'Sending...'
+                        : 'Enviando...'
+                      : isEn
+                        ? 'Send message'
+                        : 'Enviar mensaje'}
+                  </span>
                 </button>
               </div>
             </form>

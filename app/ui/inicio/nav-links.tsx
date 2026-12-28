@@ -11,7 +11,7 @@ import {
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import clsx from 'clsx';
-import { getLocaleFromPathname } from '@/app/lib/i18n';
+import { useCurrency } from '@/app/ui/currency-context';
 
 export const categoryLinks = [
   { name: 'Ver Todos', enName: 'All Stays', href: '/', enHref: '/en', icon: Squares2X2Icon },
@@ -28,7 +28,7 @@ interface NavLinksProps {
 
 export default function NavLinks({ onSelect }: NavLinksProps) {
   const pathname = usePathname() || '/';
-  const locale = getLocaleFromPathname(pathname);
+  const { locale } = useCurrency();
   const isEn = locale === 'en';
 
   return (

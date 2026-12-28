@@ -5,6 +5,12 @@ import Image from 'next/image';
 import { useRouter } from 'next/navigation';
 import { PropertyWithPrimaryImage } from '@/app/lib/definitions';
 import { createBooking } from '@/app/lib/actions';
+import { useCurrency } from '@/app/ui/currency-context';
+import {
+  getLocalizedPropertyPath,
+  getLocalizedPropertyText,
+  translateCategoryLabel,
+} from '@/app/lib/i18n';
 import {
   getLocalTodayDateString,
   addDaysToDateString,
@@ -27,6 +33,9 @@ interface BookingModalProps {
 
 export default function BookingModal({ property, isOpen, onClose, isLoggedIn = false }: BookingModalProps) {
   const router = useRouter();
+  const { locale, formatPrice } = useCurrency();
+  const isEn = locale === 'en';
+  const { title: localizedTitle } = getLocalizedPropertyText(property, locale);
   const [checkIn, setCheckIn] = useState(() =>
     addDaysToDateString(getLocalTodayDateString(), 1)
   );
@@ -93,17 +102,25 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
     e.preventDefault();
 
     if (!isLoggedIn) {
-      router.push(`/login?callbackUrl=/alojamientos/${property.id}`);
+      router.push(`/login?callbackUrl=${encodeURIComponent(getLocalizedPropertyPath(property.id, locale))}`);
       return;
     }
 
     if (!checkIn || checkIn < todayStr) {
-      setErrorMsg('La fecha de entrada no puede ser anterior al día de hoy.');
+      setErrorMsg(
+        isEn
+          ? 'Check-in date cannot be earlier than today.'
+          : 'La fecha de entrada no puede ser anterior al día de hoy.'
+      );
       return;
     }
 
     if (nights <= 0) {
-      setErrorMsg('La fecha de salida debe ser al menos un día posterior a la de entrada.');
+      setErrorMsg(
+        isEn
+          ? 'Check-out date must be at least one day after check-in.'
+          : 'La fecha de salida debe ser al menos un día posterior a la de entrada.'
+      );
       return;
     }
 
@@ -128,19 +145,14 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
       setIsConfirmed(true);
     } catch (err) {
       console.error(err);
-      setErrorMsg('Ocurrió un error al procesar la reserva.');
+      setErrorMsg(
+        isEn
+          ? 'An error occurred while processing your booking.'
+          : 'Ocurrió un error al procesar la reserva.'
+      );
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const formatPrice = (val: number) => {
-    return new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0
-    }).format(val);
   };
 
   return (
@@ -158,7 +170,7 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
         <div className="flex justify-between items-center px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex-shrink-0">
           <h3 className="text-lg font-bold text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <SparklesIcon className="w-5 h-5 text-emerald-500" />
-            <span>Reservar Alojamiento</span>
+            <span>{isEn ? 'Book Stay' : 'Reservar Alojamiento'}</span>
           </h3>
           <button 
             onClick={handleClose}
@@ -184,7 +196,7 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                   {property.image_url && (
                     <Image
                       src={property.image_url}
-                      alt={property.title}
+                      alt={localizedTitle}
                       fill
                       sizes="80px"
                       className="object-cover"
@@ -194,14 +206,17 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                 </div>
                 <div className="flex flex-col justify-center">
                   <span className="text-xs font-semibold text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 px-2 py-0.5 rounded-full w-max">
-                    {property.category}
+                    {translateCategoryLabel(property.category, locale)}
                   </span>
                   <h4 className="text-sm font-bold text-slate-800 dark:text-slate-100 line-clamp-1 mt-1">
-                    {property.title}
+                    {localizedTitle}
                   </h4>
                   <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{property.city}</p>
                   <p className="text-sm font-extrabold text-slate-800 dark:text-slate-100 mt-1">
-                    {formatPrice(property.price_per_night)} <span className="text-xs font-normal text-slate-500 dark:text-slate-400">/ noche</span>
+                    {formatPrice(property.price_per_night)}{' '}
+                    <span className="text-xs font-normal text-slate-500 dark:text-slate-400">
+                      {isEn ? '/ night' : '/ noche'}
+                    </span>
                   </p>
                 </div>
               </div>
@@ -211,7 +226,7 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <CalendarDaysIcon className="w-4 h-4 text-emerald-500" />
-                    Entrada (Check-in)
+                    {isEn ? 'Check-in' : 'Entrada (Check-in)'}
                   </label>
                   <input 
                     type="date"
@@ -225,7 +240,7 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                 <div className="space-y-1">
                   <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                     <CalendarDaysIcon className="w-4 h-4 text-emerald-500" />
-                    Salida (Check-out)
+                    {isEn ? 'Check-out' : 'Salida (Check-out)'}
                   </label>
                   <input 
                     type="date"
@@ -242,7 +257,7 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
               <div className="space-y-1">
                 <label className="text-xs font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
                   <UsersIcon className="w-4 h-4 text-emerald-500" />
-                  Número de Huéspedes
+                  {isEn ? 'Number of Guests' : 'Número de Huéspedes'}
                 </label>
                 <select 
                   value={guests}
@@ -251,7 +266,15 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                 >
                   {Array.from({ length: property.max_guests }, (_, i) => i + 1).map((num) => (
                     <option key={num} value={num}>
-                      {num} {num === 1 ? 'Huésped' : 'Huéspedes'} (Max. {property.max_guests})
+                      {num}{' '}
+                      {isEn
+                        ? num === 1
+                          ? 'Guest'
+                          : 'Guests'
+                        : num === 1
+                          ? 'Huésped'
+                          : 'Huéspedes'}{' '}
+                      (Max. {property.max_guests})
                     </option>
                   ))}
                 </select>
@@ -261,29 +284,40 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
               {nights > 0 ? (
                 <div className="p-4 bg-slate-50/50 dark:bg-slate-900/70 border border-slate-100 dark:border-slate-700 rounded-2xl space-y-3">
                   <div className="flex justify-between text-sm text-slate-600 dark:text-slate-300">
-                    <span>{formatPrice(property.price_per_night)} x {nights} {nights === 1 ? 'noche' : 'noches'}</span>
+                    <span>
+                      {formatPrice(property.price_per_night)} x {nights}{' '}
+                      {isEn
+                        ? nights === 1
+                          ? 'night'
+                          : 'nights'
+                        : nights === 1
+                          ? 'noche'
+                          : 'noches'}
+                    </span>
                     <span>{formatPrice(subtotal)}</span>
                   </div>
                   {cleaningFee > 0 ? (
                     <div className="flex justify-between text-sm text-slate-600 dark:text-slate-300">
-                      <span>Tarifa de aseo (pago único)</span>
+                      <span>{isEn ? 'Cleaning fee (one-time)' : 'Tarifa de aseo (pago único)'}</span>
                       <span>{formatPrice(cleaningFee)}</span>
                     </div>
                   ) : (
                     <div className="flex justify-between text-sm text-emerald-700 dark:text-emerald-400">
-                      <span>Servicio de aseo</span>
-                      <span className="font-bold">Incluido</span>
+                      <span>{isEn ? 'Cleaning service' : 'Servicio de aseo'}</span>
+                      <span className="font-bold">{isEn ? 'Included' : 'Incluido'}</span>
                     </div>
                   )}
                   <hr className="border-slate-100 dark:border-slate-700" />
                   <div className="flex justify-between text-base font-extrabold text-slate-800 dark:text-slate-100">
-                    <span>Total a pagar</span>
+                    <span>{isEn ? 'Total' : 'Total a pagar'}</span>
                     <span className="text-emerald-600 dark:text-emerald-400">{formatPrice(total)}</span>
                   </div>
                 </div>
               ) : (
                 <div className="p-4 bg-amber-50 dark:bg-amber-950/50 border border-amber-100 dark:border-amber-800/60 text-amber-800 dark:text-amber-200 rounded-2xl text-xs text-center">
-                  Selecciona una fecha de salida posterior a la fecha de entrada para ver el cálculo del precio.
+                  {isEn
+                    ? 'Select a check-out date after check-in to calculate your stay price.'
+                    : 'Selecciona una fecha de salida posterior a la fecha de entrada para ver el cálculo del precio.'}
                 </div>
               )}
 
@@ -296,12 +330,12 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                 {isSubmitting ? (
                   <>
                     <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                    <span>Confirmando...</span>
+                    <span>{isEn ? 'Confirming...' : 'Confirmando...'}</span>
                   </>
                 ) : isLoggedIn ? (
-                  <span>Confirmar y Reservar</span>
+                  <span>{isEn ? 'Confirm & Book' : 'Confirmar y Reservar'}</span>
                 ) : (
-                  <span>Iniciar sesión para reservar</span>
+                  <span>{isEn ? 'Sign in to book' : 'Iniciar sesión para reservar'}</span>
                 )}
               </button>
             </form>
@@ -311,26 +345,49 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
               <div className="w-16 h-16 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800/60 text-emerald-500 rounded-full flex items-center justify-center animate-bounce-slow">
                 <CheckCircleIcon className="w-10 h-10" />
               </div>
-              <h4 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100">¡Reserva Confirmada!</h4>
+              <h4 className="text-2xl font-extrabold text-slate-800 dark:text-slate-100">
+                {isEn ? 'Booking Confirmed!' : '¡Reserva Confirmada!'}
+              </h4>
               <p className="text-sm text-slate-600 dark:text-slate-300 max-w-sm">
-                Hemos registrado tu reserva para <span className="font-semibold text-slate-800 dark:text-slate-100">{property.title}</span>. Todo está listo para tu viaje.
+                {isEn ? (
+                  <>
+                    We have registered your booking for{' '}
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      {localizedTitle}
+                    </span>
+                    . Everything is ready for your trip.
+                  </>
+                ) : (
+                  <>
+                    Hemos registrado tu reserva para{' '}
+                    <span className="font-semibold text-slate-800 dark:text-slate-100">
+                      {localizedTitle}
+                    </span>
+                    . Todo está listo para tu viaje.
+                  </>
+                )}
               </p>
 
               <div className="w-full bg-slate-50 dark:bg-slate-900/70 border border-slate-100 dark:border-slate-700 rounded-2xl p-4 space-y-2.5 text-left text-xs text-slate-600 dark:text-slate-300">
                 <div className="flex justify-between">
-                  <span className="font-bold">Código de Confirmación:</span>
+                  <span className="font-bold">
+                    {isEn ? 'Confirmation Code:' : 'Código de Confirmación:'}
+                  </span>
                   <span className="font-extrabold text-emerald-600 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/60 border border-emerald-100 dark:border-emerald-800/60 px-2.5 py-0.5 rounded-md text-[13px]">{confirmationCode}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Fechas:</span>
-                  <span className="font-semibold text-slate-800 dark:text-slate-100">{checkIn} hasta {checkOut} ({nights} noches)</span>
+                  <span>{isEn ? 'Dates:' : 'Fechas:'}</span>
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">
+                    {checkIn} {isEn ? 'to' : 'hasta'} {checkOut} ({nights}{' '}
+                    {isEn ? (nights === 1 ? 'night' : 'nights') : nights === 1 ? 'noche' : 'noches'})
+                  </span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Huéspedes:</span>
+                  <span>{isEn ? 'Guests:' : 'Huéspedes:'}</span>
                   <span className="font-semibold text-slate-800 dark:text-slate-100">{guests}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Total Pagado:</span>
+                  <span>{isEn ? 'Total Paid:' : 'Total Pagado:'}</span>
                   <span className="font-bold text-slate-800 dark:text-slate-100">{formatPrice(total)}</span>
                 </div>
               </div>
@@ -340,7 +397,7 @@ export default function BookingModal({ property, isOpen, onClose, isLoggedIn = f
                   onClick={handleClose}
                   className="w-full py-3 bg-slate-800 dark:bg-emerald-600 hover:bg-slate-900 dark:hover:bg-emerald-500 text-white font-bold text-sm rounded-xl transition-colors cursor-pointer"
                 >
-                  Cerrar
+                  {isEn ? 'Close' : 'Cerrar'}
                 </button>
               </div>
             </div>

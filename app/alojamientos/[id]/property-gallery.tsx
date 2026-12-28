@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
 import Image from 'next/image';
+import { useCurrency } from '@/app/ui/currency-context';
 import {
   ChevronLeftIcon,
   ChevronRightIcon,
@@ -144,25 +145,24 @@ export default function PropertyGallery({
     }, 100);
   };
 
-  const formatPrice = (val: number) =>
-    new Intl.NumberFormat('es-CO', {
-      style: 'currency',
-      currency: 'COP',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 0,
-    }).format(val);
+  const { locale, formatPrice } = useCurrency();
+  const isEn = locale === 'en';
 
   if (total === 0) {
     return (
-      <div className="w-full aspect-[16/9] rounded-3xl bg-slate-100 border border-slate-200 flex flex-col items-center justify-center text-slate-400 gap-2">
+      <div className="w-full aspect-[16/9] rounded-3xl bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 flex flex-col items-center justify-center text-slate-400 gap-2">
         <CameraIcon className="w-10 h-10" />
-        <span className="text-sm font-medium">Este alojamiento aún no tiene fotos cargadas</span>
+        <span className="text-sm font-medium">
+          {isEn
+            ? 'This property has no uploaded photos yet'
+            : 'Este alojamiento aún no tiene fotos cargadas'}
+        </span>
       </div>
     );
   }
 
   return (
-    <section aria-label={`Galería de fotos de ${title}`} className="space-y-3">
+    <section aria-label={isEn ? `Photo gallery of ${title}` : `Galería de fotos de ${title}`} className="space-y-3">
       {/* ESCENARIO PRINCIPAL: Carrusel Hero único a ancho completo */}
       <div className="rounded-3xl overflow-hidden shadow-lg shadow-slate-900/5 border border-slate-200/70 bg-slate-900">
         {/* Carrusel Principal (Interactivo con flechas y swipe) */}
@@ -191,7 +191,9 @@ export default function PropertyGallery({
           <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2 pointer-events-none">
             <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-slate-950/65 backdrop-blur-md border border-white/15 text-white text-[11px] font-bold shadow-sm">
               <SparklesIcon className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-              <span className="truncate">{category} en {city}</span>
+              <span className="truncate">
+                {category} {isEn ? 'in' : 'en'} {city}
+              </span>
               {rating && Number(rating) > 0 && (
                 <span className="inline-flex items-center gap-0.5 pl-1.5 ml-1 border-l border-white/20 text-amber-300">
                   <StarIcon className="w-3 h-3" />
@@ -254,7 +256,7 @@ export default function PropertyGallery({
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-white/95 hover:bg-white text-slate-900 text-xs font-extrabold shadow-md transition-all hover:scale-[1.02] active:scale-95"
             >
               <Squares2X2Icon className="w-4 h-4 text-emerald-600" />
-              <span>Ver todas ({total})</span>
+              <span>{isEn ? `Show all (${total})` : `Ver todas (${total})`}</span>
             </button>
           </div>
         </div>
@@ -308,7 +310,7 @@ export default function PropertyGallery({
         <div
           role="dialog"
           aria-modal="true"
-          aria-label={`Galería completa de ${title}`}
+          aria-label={isEn ? `Full gallery of ${title}` : `Galería completa de ${title}`}
           className="fixed inset-0 z-[120] bg-slate-950/95 backdrop-blur-xl flex flex-col text-white animate-in fade-in duration-200"
         >
           {/* Barra Superior del Lightbox */}
@@ -319,13 +321,15 @@ export default function PropertyGallery({
               </h3>
               <div className="flex items-center gap-2 text-[11px] text-slate-300">
                 <span>
-                  Foto {activeIndex + 1} de {total}
+                  {isEn
+                    ? `Photo ${activeIndex + 1} of ${total}`
+                    : `Foto ${activeIndex + 1} de ${total}`}
                 </span>
                 {pricePerNight && pricePerNight > 0 && (
                   <>
                     <span className="text-white/30">•</span>
                     <span className="text-emerald-300 font-bold">
-                      {formatPrice(pricePerNight)} / noche
+                      {formatPrice(pricePerNight)} {isEn ? '/ night' : '/ noche'}
                     </span>
                   </>
                 )}
@@ -344,7 +348,13 @@ export default function PropertyGallery({
               >
                 <Squares2X2Icon className="w-4 h-4 text-emerald-300" />
                 <span className="hidden sm:inline">
-                  {lightboxMode === 'carousel' ? 'Ver mosaico' : 'Ver carrusel'}
+                  {lightboxMode === 'carousel'
+                    ? isEn
+                      ? 'Grid view'
+                      : 'Ver mosaico'
+                    : isEn
+                      ? 'Carousel view'
+                      : 'Ver carrusel'}
                 </span>
               </button>
 
@@ -352,7 +362,15 @@ export default function PropertyGallery({
                 <button
                   type="button"
                   onClick={() => setIsZoomed((z) => !z)}
-                  aria-label={isZoomed ? 'Alejar imagen' : 'Acercar imagen'}
+                  aria-label={
+                    isZoomed
+                      ? isEn
+                        ? 'Zoom out'
+                        : 'Alejar imagen'
+                      : isEn
+                        ? 'Zoom in'
+                        : 'Acercar imagen'
+                  }
                   className="hidden sm:inline-flex p-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white transition-colors"
                 >
                   {isZoomed ? (
@@ -369,7 +387,7 @@ export default function PropertyGallery({
                 onClick={handleReserveFromLightbox}
                 className="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold shadow-lg shadow-emerald-500/20 transition-all"
               >
-                Reservar
+                {isEn ? 'Book' : 'Reservar'}
               </button>
 
               <button
@@ -378,7 +396,7 @@ export default function PropertyGallery({
                   setIsLightboxOpen(false);
                   setIsZoomed(false);
                 }}
-                aria-label="Cerrar galería"
+                aria-label={isEn ? 'Close gallery' : 'Cerrar galería'}
                 className="p-2 rounded-xl bg-white/10 hover:bg-rose-500/80 border border-white/15 text-white transition-colors"
               >
                 <XMarkIcon className="w-5 h-5" />
@@ -495,7 +513,13 @@ export default function PropertyGallery({
                       unoptimized
                     />
                     <span className="absolute bottom-2.5 left-2.5 px-2.5 py-1 rounded-full bg-slate-950/75 text-white text-[11px] font-bold backdrop-blur-sm">
-                      {idx === 0 ? 'Portada · 1' : `Foto ${idx + 1}`}
+                      {idx === 0
+                        ? isEn
+                          ? 'Cover · 1'
+                          : 'Portada · 1'
+                        : isEn
+                          ? `Photo ${idx + 1}`
+                          : `Foto ${idx + 1}`}
                     </span>
                   </button>
                 ))}

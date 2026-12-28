@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useRef } from 'react';
 import 'leaflet/dist/leaflet.css';
+import { useCurrency } from '@/app/ui/currency-context';
 import type * as LeafletNS from 'leaflet';
 import {
   MapPinIcon,
@@ -64,13 +65,23 @@ export default function LocationPicker({
   } | null>(null);
 
   const onChangeRef = useRef(onChange);
-  onChangeRef.current = onChange;
   const addressRef = useRef(address);
-  addressRef.current = address;
   const onAddressChangeRef = useRef(onAddressChange);
-  onAddressChangeRef.current = onAddressChange;
+  const initialMapConfigRef = useRef({
+    lat: defaultLat,
+    lng: defaultLng,
+    hasCoords: latitude !== null && longitude !== null,
+  });
+
+  useEffect(() => {
+    onChangeRef.current = onChange;
+    addressRef.current = address;
+    onAddressChangeRef.current = onAddressChange;
+  }, [onChange, address, onAddressChange]);
 
   const [mapStyle, setMapStyle] = useState<MapLayerStyle>('modern');
+  const { locale } = useCurrency();
+  const isEn = locale === 'en';
   const [searchQuery, setSearchQuery] = useState('');
   const [searchResults, setSearchResults] = useState<GeocodeResult[]>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -108,9 +119,11 @@ export default function LocationPicker({
       const L = (await import('leaflet')).default;
       if (!isMounted || !mapContainerRef.current) return;
 
+      const { lat: initLat, lng: initLng, hasCoords } = initialMapConfigRef.current;
+
       const map = L.map(mapContainerRef.current, {
-        center: [defaultLat, defaultLng],
-        zoom: latitude !== null && longitude !== null ? 16 : 13,
+        center: [initLat, initLng],
+        zoom: hasCoords ? 16 : 13,
         zoomControl: true,
       });
 
@@ -118,7 +131,7 @@ export default function LocationPicker({
       layers.modernLayer.addTo(map);
       layersRef.current = layers;
 
-      const marker = L.marker([defaultLat, defaultLng], {
+      const marker = L.marker([initLat, initLng], {
         draggable: true,
         icon: createEcoPinIcon(L, true),
       }).addTo(map);
@@ -283,10 +296,18 @@ export default function LocationPicker({
         <div>
           <label className="text-xs font-extrabold text-slate-800 flex items-center gap-1.5">
             <MapPinIcon className="w-4 h-4 text-emerald-600" />
-            <span>Ubicación Exacta en el Mapa</span>
+            <span>{isEn ? 'Exact Map Location' : 'Ubicación Exacta en el Mapa'}</span>
           </label>
           <p className="text-[11px] text-slate-500">
-            Cambia a <strong>Satélite</strong> para ver edificios y playas, haz clic o arrastra el pin verde.
+            {isEn ? (
+              <>
+                Switch to <strong>Satellite</strong> to inspect buildings and beaches, click or drag the green pin.
+              </>
+            ) : (
+              <>
+                Cambia a <strong>Satélite</strong> para ver edificios y playas, haz clic o arrastra el pin verde.
+              </>
+            )}
           </p>
         </div>
 
@@ -296,7 +317,13 @@ export default function LocationPicker({
           disabled={isLocating}
           className="px-2.5 py-1.5 rounded-xl bg-white hover:bg-emerald-50 border border-slate-200 hover:border-emerald-300 text-[11px] font-bold text-slate-700 hover:text-emerald-700 transition-colors shrink-0 shadow-sm"
         >
-          {isLocating ? 'Ubicando...' : '📍 Mi ubicación'}
+          {isLocating
+            ? isEn
+              ? 'Locating...'
+              : 'Ubicando...'
+            : isEn
+              ? '📍 My location'
+              : '📍 Mi ubicación'}
         </button>
       </div>
 
@@ -318,7 +345,11 @@ export default function LocationPicker({
                   handleSearchAddress();
                 }
               }}
-              placeholder="Buscar dirección, hotel o sector (ej. El Rodadero, Pozos Colorados...)"
+              placeholder={
+                isEn
+                  ? 'Search address, hotel, or neighborhood (e.g. El Rodadero, Pozos Colorados...)'
+                  : 'Buscar dirección, hotel o sector (ej. El Rodadero, Pozos Colorados...)'
+              }
               className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-emerald-500"
             />
           </div>
@@ -328,7 +359,7 @@ export default function LocationPicker({
             disabled={isSearching || searchQuery.trim().length < 2}
             className="px-3.5 py-2 bg-slate-900 hover:bg-emerald-600 disabled:bg-slate-300 text-white rounded-xl text-xs font-bold transition-colors shrink-0"
           >
-            {isSearching ? 'Buscando...' : 'Buscar'}
+            {isSearching ? (isEn ? 'Searching...' : 'Buscando...') : isEn ? 'Search' : 'Buscar'}
           </button>
         </div>
 
@@ -389,7 +420,11 @@ export default function LocationPicker({
                 handleParseMapsLink();
               }
             }}
-            placeholder="O pega un enlace de Google Maps (ej. https://maps.app.goo.gl/...)"
+            placeholder={
+              isEn
+                ? 'Or paste a Google Maps link (e.g. https://maps.app.goo.gl/...)'
+                : 'O pega un enlace de Google Maps (ej. https://maps.app.goo.gl/...)'
+            }
             className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-emerald-500"
           />
         </div>
@@ -399,7 +434,7 @@ export default function LocationPicker({
           disabled={isParsingLink || !mapsLinkInput.trim()}
           className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 text-white rounded-xl text-xs font-bold transition-colors shrink-0"
         >
-          {isParsingLink ? '...' : 'Usar enlace'}
+          {isParsingLink ? '...' : isEn ? 'Use link' : 'Usar enlace'}
         </button>
       </div>
 
@@ -437,7 +472,7 @@ export default function LocationPicker({
             }`}
           >
             <MapIcon className="w-3.5 h-3.5" />
-            <span>Mapa</span>
+            <span>{isEn ? 'Map' : 'Mapa'}</span>
           </button>
           <button
             type="button"
@@ -449,13 +484,13 @@ export default function LocationPicker({
             }`}
           >
             <GlobeAltIcon className="w-3.5 h-3.5" />
-            <span>Satélite</span>
+            <span>{isEn ? 'Satellite' : 'Satélite'}</span>
           </button>
         </div>
 
         {/* Guía flotante inferior */}
         <div className="pointer-events-none absolute bottom-3 left-3 z-[400] bg-slate-900/80 text-white text-[10px] font-semibold px-2.5 py-1 rounded-full backdrop-blur-md">
-          Toca el mapa o arrastra el pin verde
+          {isEn ? 'Tap the map or drag the green pin' : 'Toca el mapa o arrastra el pin verde'}
         </div>
       </div>
 
@@ -464,7 +499,7 @@ export default function LocationPicker({
         <div>
           <div className="flex items-center justify-between mb-1">
             <label className="block text-[11px] font-bold text-slate-600">
-              Dirección o referencia (opcional)
+              {isEn ? 'Address or landmark (optional)' : 'Dirección o referencia (opcional)'}
             </label>
             {hasExactCoords && (
               <button
@@ -474,7 +509,15 @@ export default function LocationPicker({
                 className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 hover:text-emerald-800"
               >
                 <SparklesIcon className="w-3 h-3" />
-                <span>{isDetectingAddress ? 'Detectando...' : 'Detectar del pin'}</span>
+                <span>
+                  {isDetectingAddress
+                    ? isEn
+                      ? 'Detecting...'
+                      : 'Detectando...'
+                    : isEn
+                      ? 'Detect from pin'
+                      : 'Detectar del pin'}
+                </span>
               </button>
             )}
           </div>
@@ -482,7 +525,11 @@ export default function LocationPicker({
             type="text"
             value={address}
             onChange={(e) => onAddressChange(e.target.value)}
-            placeholder="Ej. Carrera 2 #14-20, Edificio Vista Mar, El Rodadero"
+            placeholder={
+              isEn
+                ? 'E.g. Carrera 2 #14-20, Ocean View Building, El Rodadero'
+                : 'Ej. Carrera 2 #14-20, Edificio Vista Mar, El Rodadero'
+            }
             className="w-full px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs focus:outline-none focus:border-emerald-500"
           />
         </div>
@@ -491,14 +538,16 @@ export default function LocationPicker({
           <div className="text-[11px] text-slate-600">
             {hasExactCoords ? (
               <span>
-                Ubicación fijada:{' '}
+                {isEn ? 'Pinned location:' : 'Ubicación fijada:'}{' '}
                 <strong className="text-slate-800">
                   {latitude.toFixed(5)}, {longitude.toFixed(5)}
                 </strong>
               </span>
             ) : (
               <span className="text-amber-700 font-medium">
-                Toca el mapa para guardar la ubicación exacta del alojamiento.
+                {isEn
+                  ? 'Tap the map to save the exact location of the property.'
+                  : 'Toca el mapa para guardar la ubicación exacta del alojamiento.'}
               </span>
             )}
           </div>
@@ -508,7 +557,7 @@ export default function LocationPicker({
             rel="noopener noreferrer"
             className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 shrink-0"
           >
-            <span>Abrir en Google Maps</span>
+            <span>{isEn ? 'Open in Google Maps' : 'Abrir en Google Maps'}</span>
             <ArrowTopRightOnSquareIcon className="w-3.5 h-3.5" />
           </a>
         </div>

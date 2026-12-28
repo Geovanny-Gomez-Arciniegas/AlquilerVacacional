@@ -8,7 +8,11 @@ import {
   SupportedCurrency,
   formatMoneyFromCop,
 } from '@/app/lib/currency';
-import { getLocaleFromPathname, Locale } from '@/app/lib/i18n';
+import {
+  getLocaleFromPathname,
+  hasLocalizedRoutePair,
+  Locale,
+} from '@/app/lib/i18n';
 
 interface CurrencyContextValue {
   currency: SupportedCurrency;
@@ -16,6 +20,7 @@ interface CurrencyContextValue {
   rates: Record<SupportedCurrency, number>;
   rateSource: 'live' | 'fallback';
   locale: Locale;
+  setLocale: (next: Locale) => void;
   formatPrice: (copAmount: number) => string;
   formatReference: (copAmount: number) => string | null;
 }
@@ -23,40 +28,68 @@ interface CurrencyContextValue {
 const CurrencyContext = createContext<CurrencyContextValue | null>(null);
 
 const STORAGE_KEY = 'ecobooking_currency';
+const LOCALE_STORAGE_KEY = 'ecobooking_locale';
 
 export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname() || '/';
-  const locale = getLocaleFromPathname(pathname);
+  const isPairedRoute = hasLocalizedRoutePair(pathname);
+  const routeLocale = getLocaleFromPathname(pathname);
 
-  const [currency, setCurrencyState] = useState<SupportedCurrency>(
-    locale === 'en' ? 'USD' : 'COP'
-  );
-  const [hasExplicitSelection, setHasExplicitSelection] = useState(false);
+  const [savedLocale, setSavedLocale] = useState<Locale>(routeLocale);
+  const [explicitCurrency, setExplicitCurrency] = useState<SupportedCurrency | null>(null);
   const [exchangeData, setExchangeData] = useState<ExchangeRates>(FALLBACK_RATES);
 
-  // Sincronizar <html lang="..."> con la ruta activa (es / en)
+  // Hidratar preferencias guardadas en cliente sin romper hidratación SSR
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      try {
+        const storedLocale = localStorage.getItem(LOCALE_STORAGE_KEY);
+        if (storedLocale === 'en' || storedLocale === 'es') {
+          setSavedLocale(storedLocale);
+        }
+        const storedCurrency = localStorage.getItem(STORAGE_KEY) as SupportedCurrency | null;
+        if (storedCurrency === 'COP' || storedCurrency === 'USD' || storedCurrency === 'EUR') {
+          setExplicitCurrency(storedCurrency);
+        }
+      } catch {
+        // Ignorar si localStorage no está disponible
+      }
+    }, 0);
+    return () => clearTimeout(timer);
+  }, []);
+
+  const locale: Locale = isPairedRoute ? routeLocale : savedLocale;
+  const currency: SupportedCurrency = explicitCurrency ?? (locale === 'en' ? 'USD' : 'COP');
+
+  const setLocale = useCallback((next: Locale) => {
+    setSavedLocale(next);
+    try {
+      localStorage.setItem(LOCALE_STORAGE_KEY, next);
+    } catch {
+      // Ignorar error de almacenamiento
+    }
+  }, []);
+
+  // Persistir automáticamente el idioma cuando el usuario navega a una ruta bilingüe (/ o /en)
+  useEffect(() => {
+    if (!isPairedRoute) return;
+    try {
+      localStorage.setItem(LOCALE_STORAGE_KEY, routeLocale);
+    } catch {
+      // Ignorar error de almacenamiento
+    }
+    if (savedLocale !== routeLocale) {
+      const timer = setTimeout(() => setSavedLocale(routeLocale), 0);
+      return () => clearTimeout(timer);
+    }
+  }, [isPairedRoute, routeLocale, savedLocale]);
+
+  // Sincronizar <html lang="..."> con el idioma activo (es / en)
   useEffect(() => {
     if (typeof document !== 'undefined') {
       document.documentElement.lang = locale;
     }
   }, [locale]);
-
-  // Leer preferencia guardada una sola vez o ajustar moneda por defecto según idioma
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY) as SupportedCurrency | null;
-      if (saved === 'COP' || saved === 'USD' || saved === 'EUR') {
-        setCurrencyState(saved);
-        setHasExplicitSelection(true);
-        return;
-      }
-    } catch {
-      // Ignorar si localStorage no está disponible
-    }
-    if (!hasExplicitSelection) {
-      setCurrencyState(locale === 'en' ? 'USD' : 'COP');
-    }
-  }, [locale, hasExplicitSelection]);
 
   // Obtener tasa automática en segundo plano
   useEffect(() => {
@@ -78,8 +111,7 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const setCurrency = useCallback((next: SupportedCurrency) => {
-    setCurrencyState(next);
-    setHasExplicitSelection(true);
+    setExplicitCurrency(next);
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {
@@ -113,10 +145,11 @@ export function CurrencyProvider({ children }: { children: React.ReactNode }) {
       rates: exchangeData.rates,
       rateSource: exchangeData.source,
       locale,
+      setLocale,
       formatPrice,
       formatReference,
     }),
-    [currency, setCurrency, exchangeData.rates, exchangeData.source, locale, formatPrice, formatReference]
+    [currency, setCurrency, exchangeData.rates, exchangeData.source, locale, setLocale, formatPrice, formatReference]
   );
 
   return <CurrencyContext.Provider value={value}>{children}</CurrencyContext.Provider>;
@@ -131,6 +164,7 @@ export function useCurrency(): CurrencyContextValue {
       rates: FALLBACK_RATES.rates,
       rateSource: 'fallback',
       locale: 'es',
+      setLocale: () => {},
       formatPrice: (copAmount: number) =>
         formatMoneyFromCop(copAmount, 'COP', FALLBACK_RATES.rates, 'es'),
       formatReference: () => null,
