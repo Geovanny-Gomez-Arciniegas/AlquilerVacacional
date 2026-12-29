@@ -6,6 +6,7 @@ import {
   buildMonthCalendarDays,
   PropertyPricingInput,
 } from '@/app/lib/pricing-engine';
+import { NightlyRateBreakdown } from '@/app/lib/definitions';
 import { getLocalTodayDateString } from '@/app/lib/utils';
 import { useCurrency } from '@/app/ui/currency-context';
 
@@ -40,6 +41,9 @@ interface EcoCalendarProps {
   onRangeChange: (start: string, end: string) => void;
   mode?: 'guest' | 'host';
   compact?: boolean;
+  numberOfMonths?: 1 | 2;
+  showDailyPrices?: boolean;
+  borderless?: boolean;
 }
 
 export default function EcoCalendar({
@@ -49,12 +53,18 @@ export default function EcoCalendar({
   onRangeChange,
   mode = 'guest',
   compact = false,
+  numberOfMonths = 1,
+  showDailyPrices,
+  borderless = false,
 }: EcoCalendarProps) {
   const todayStr = getLocalTodayDateString();
   const { locale } = useCurrency();
   const isEn = locale === 'en';
   const monthNames = isEn ? MONTH_NAMES_EN : MONTH_NAMES_ES;
   const weekdays = isEn ? WEEKDAYS_EN : WEEKDAYS_ES;
+
+  // Por defecto, en vista huésped ocultamos precios debajo del día para máxima limpieza y claridad
+  const shouldShowDailyPrices = showDailyPrices ?? mode === 'host';
 
   const initialDate = useMemo(() => {
     if (startDate && startDate.includes('-')) {
@@ -68,16 +78,45 @@ export default function EcoCalendar({
   const [viewYear, setViewYear] = useState(initialDate.year);
   const [viewMonth, setViewMonth] = useState(initialDate.month);
   // Si el usuario ya seleccionó check-in y está eligiendo check-out
-  const [selectingEnd, setSelectingEnd] = useState(false);
+  const [selectingEnd, setSelectingEnd] = useState(Boolean(startDate && !endDate));
+  const [hoveredDate, setHoveredDate] = useState<string | null>(null);
 
-  const monthDays = useMemo(
+  const secondMonthInfo = useMemo(() => {
+    if (viewMonth === 11) {
+      return { year: viewYear + 1, month: 0 };
+    }
+    return { year: viewYear, month: viewMonth + 1 };
+  }, [viewYear, viewMonth]);
+
+  const firstMonthDays = useMemo(
     () => buildMonthCalendarDays(viewYear, viewMonth, todayStr, pricingConfig),
     [viewYear, viewMonth, todayStr, pricingConfig]
   );
 
-  const firstDayOffset = useMemo(
+  const secondMonthDays = useMemo(
+    () =>
+      numberOfMonths === 2
+        ? buildMonthCalendarDays(
+            secondMonthInfo.year,
+            secondMonthInfo.month,
+            todayStr,
+            pricingConfig
+          )
+        : [],
+    [numberOfMonths, secondMonthInfo.year, secondMonthInfo.month, todayStr, pricingConfig]
+  );
+
+  const firstMonthOffset = useMemo(
     () => new Date(viewYear, viewMonth, 1).getDay(),
     [viewYear, viewMonth]
+  );
+
+  const secondMonthOffset = useMemo(
+    () =>
+      numberOfMonths === 2
+        ? new Date(secondMonthInfo.year, secondMonthInfo.month, 1).getDay()
+        : 0,
+    [numberOfMonths, secondMonthInfo.year, secondMonthInfo.month]
   );
 
   const todayDateObj = useMemo(() => {
@@ -110,7 +149,6 @@ export default function EcoCalendar({
   };
 
   const hasUnavailableNightBetween = (fromDate: string, toDate: string): boolean => {
-    // Verifica todas las noches [fromDate, toDate)
     const [y1, m1, d1] = fromDate.split('-').map(Number);
     const [y2, m2, d2] = toDate.split('-').map(Number);
     const cur = new Date(y1, m1 - 1, d1);
@@ -134,7 +172,6 @@ export default function EcoCalendar({
 
   const handleDayClick = (dateStr: string, isAvailable: boolean, unavailableReason?: string) => {
     if (mode === 'host') {
-      // En modo anfitrión se puede seleccionar cualquier fecha futura/presente (inclusivo)
       if (dateStr < todayStr) return;
 
       if (!selectingEnd || !startDate || dateStr < startDate) {
@@ -150,26 +187,25 @@ export default function EcoCalendar({
     // Modo huésped:
     if (dateStr < todayStr) return;
 
-    // Si estamos eligiendo fecha de salida, permitir elegir una fecha ocupada solo como mañana de check-out
-    // siempre que no haya noches ocupadas en [startDate, dateStr)
     if (selectingEnd && startDate && dateStr > startDate) {
       if (!hasUnavailableNightBetween(startDate, dateStr)) {
         onRangeChange(startDate, dateStr);
         setSelectingEnd(false);
+        setHoveredDate(null);
         return;
       }
-      // Si hay noches bloqueadas en medio y el día tocado está disponible, reiniciamos el check-in aquí
       if (isAvailable) {
         onRangeChange(dateStr, '');
         setSelectingEnd(true);
+        setHoveredDate(null);
       }
       return;
     }
 
-    // Selección de fecha de llegada (check-in): debe estar disponible
     if (!isAvailable || unavailableReason) return;
     onRangeChange(dateStr, '');
     setSelectingEnd(true);
+    setHoveredDate(null);
   };
 
   const overrideMap = useMemo(() => {
@@ -182,81 +218,77 @@ export default function EcoCalendar({
     return map;
   }, [pricingConfig.overrides]);
 
-  return (
-    <div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 shadow-sm space-y-3 select-none">
-      {/* Cabecera del mes */}
-      <div className="flex items-center justify-between">
-        <button
-          type="button"
-          onClick={handlePrevMonth}
-          disabled={!canGoPrev}
-          aria-label={isEn ? 'Previous month' : 'Mes anterior'}
-          className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-        >
-          <ChevronLeftIcon className="w-4 h-4" />
-        </button>
+  const helperSubtitle =
+    mode === 'host'
+      ? selectingEnd
+        ? isEn
+          ? 'Tap the end date of the range'
+          : 'Toca la fecha final del rango'
+        : isEn
+          ? 'Tap a day or select a range'
+          : 'Toca un día o selecciona un rango'
+      : selectingEnd && startDate && !endDate
+        ? isEn
+          ? 'Step 2: Click your check-out date'
+          : 'Paso 2: Haz clic en tu fecha de salida (Check-out)'
+        : isEn
+          ? 'Step 1: Click your check-in date'
+          : 'Paso 1: Haz clic en tu fecha de llegada (Check-in)';
 
-        <div className="text-center">
-          <h4 className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">
-            {monthNames[viewMonth]} {viewYear}
+  const renderMonthGrid = (
+    year: number,
+    month: number,
+    days: NightlyRateBreakdown[],
+    offset: number
+  ) => (
+    <div className="space-y-2.5">
+      {numberOfMonths === 2 && (
+        <div className="text-center pb-1">
+          <h4 className="text-sm font-extrabold text-slate-800 dark:text-slate-100">
+            {monthNames[month]} {year}
           </h4>
-          <p className="text-[10px] text-slate-400 font-medium">
-            {mode === 'host'
-              ? selectingEnd
-                ? isEn
-                  ? 'Tap the end date of the range'
-                  : 'Toca la fecha final del rango'
-                : isEn
-                  ? 'Tap a day or select a range'
-                  : 'Toca un día o arrastra un rango'
-              : selectingEnd
-                ? isEn
-                  ? 'Select your check-out date'
-                  : 'Selecciona tu fecha de salida (Check-out)'
-                : isEn
-                  ? 'Nightly rates by date'
-                  : 'Precios por noche según fecha'}
-          </p>
         </div>
-
-        <button
-          type="button"
-          onClick={handleNextMonth}
-          aria-label={isEn ? 'Next month' : 'Mes siguiente'}
-          className="p-1.5 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors"
-        >
-          <ChevronRightIcon className="w-4 h-4" />
-        </button>
-      </div>
+      )}
 
       {/* Días de la semana */}
       <div className="grid grid-cols-7 gap-1 text-center">
         {weekdays.map((wd) => (
-          <div key={wd} className="text-[10px] font-bold uppercase text-slate-400 py-1">
+          <div key={wd} className="text-[11px] font-bold uppercase text-slate-400 py-1">
             {wd}
           </div>
         ))}
       </div>
 
-      {/* Cuadrícula de días con tarifa */}
-      <div className="grid grid-cols-7 gap-1">
-        {Array.from({ length: firstDayOffset }).map((_, idx) => (
-          <div key={`empty-${idx}`} />
+      {/* Cuadrícula de días */}
+      <div
+        className="grid grid-cols-7 gap-1.5"
+        onMouseLeave={() => setHoveredDate(null)}
+      >
+        {Array.from({ length: offset }).map((_, idx) => (
+          <div key={`empty-${year}-${month}-${idx}`} />
         ))}
 
-        {monthDays.map((day) => {
+        {days.map((day) => {
           const dayNumber = Number(day.date.split('-')[2]);
           const isStart = startDate === day.date;
           const isEnd = endDate === day.date;
           const isInRange =
             Boolean(startDate && endDate) && day.date > startDate && day.date < endDate;
 
+          const isHoverPreview =
+            mode === 'guest' &&
+            selectingEnd &&
+            Boolean(startDate && !endDate && hoveredDate) &&
+            day.date > startDate &&
+            day.date <= (hoveredDate as string) &&
+            !hasUnavailableNightBetween(startDate, day.date);
+
           const isPast = day.unavailableReason === 'past';
           const isBooked = day.unavailableReason === 'booked';
-          const isBlocked = day.unavailableReason === 'blocked' || day.unavailableReason === 'hold';
+          const isBlocked =
+            day.unavailableReason === 'blocked' || day.unavailableReason === 'hold';
           const hasCustomOverride = overrideMap.has(day.date);
 
-          // En modo huésped, permitir hacer clic en una fecha ocupada solo si es un check-out válido
           const isValidCheckoutBoundary =
             mode === 'guest' &&
             selectingEnd &&
@@ -272,37 +304,45 @@ export default function EcoCalendar({
 
           let cellClasses =
             'relative flex flex-col items-center justify-center rounded-xl transition-all border text-center ';
-          cellClasses += compact ? 'py-1.5 px-0.5 min-h-[42px] ' : 'py-2 px-1 min-h-[50px] ';
+
+          if (shouldShowDailyPrices) {
+            cellClasses += compact ? 'py-1.5 px-0.5 min-h-[42px] ' : 'py-2 px-1 min-h-[50px] ';
+          } else {
+            cellClasses += compact ? 'h-9 ' : 'h-10 sm:h-11 ';
+          }
 
           if (isStart || isEnd) {
-            cellClasses += 'bg-emerald-600 text-white border-emerald-600 shadow-sm font-bold';
-          } else if (isInRange) {
-            cellClasses += 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/60 font-semibold';
+            cellClasses +=
+              'bg-emerald-600 text-white border-emerald-600 shadow-sm font-extrabold ring-2 ring-emerald-500/30';
+          } else if (isInRange || isHoverPreview) {
+            cellClasses +=
+              'bg-emerald-50 dark:bg-emerald-950/70 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800/70 font-bold';
           } else if (isPast) {
-            cellClasses += 'bg-slate-50/50 dark:bg-slate-900/40 text-slate-300 dark:text-slate-600 border-transparent cursor-not-allowed';
+            cellClasses +=
+              'bg-slate-50/40 dark:bg-slate-900/30 text-slate-300 dark:text-slate-600 border-transparent cursor-not-allowed';
           } else if (isBooked) {
             cellClasses +=
               mode === 'host'
                 ? 'bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border-sky-200 dark:border-sky-800/60 cursor-pointer hover:border-sky-400'
                 : isValidCheckoutBoundary
-                  ? 'bg-slate-50 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 border-dashed border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 cursor-pointer'
-                  : 'bg-slate-100 dark:bg-slate-900/60 text-slate-400 dark:text-slate-600 border-transparent line-through cursor-not-allowed';
+                  ? 'bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 border-dashed border-emerald-400 dark:border-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 cursor-pointer'
+                  : 'bg-slate-100/80 dark:bg-slate-900/60 text-slate-400 dark:text-slate-600 border-transparent line-through cursor-not-allowed';
           } else if (isBlocked) {
             cellClasses +=
               mode === 'host'
                 ? 'bg-rose-50 dark:bg-rose-950/60 text-rose-700 dark:text-rose-300 border-rose-200 dark:border-rose-800/60 cursor-pointer hover:border-rose-400'
                 : isValidCheckoutBoundary
-                  ? 'bg-slate-50 dark:bg-slate-900/70 text-slate-600 dark:text-slate-300 border-dashed border-emerald-300 dark:border-emerald-700 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 cursor-pointer'
-                  : 'bg-slate-100 dark:bg-slate-900/60 text-slate-400 dark:text-slate-600 border-transparent line-through cursor-not-allowed';
-          } else if (day.tier === 'eco_savings') {
+                  ? 'bg-slate-50 dark:bg-slate-900/70 text-slate-700 dark:text-slate-200 border-dashed border-emerald-400 dark:border-emerald-600 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 cursor-pointer'
+                  : 'bg-slate-100/80 dark:bg-slate-900/60 text-slate-400 dark:text-slate-600 border-transparent line-through cursor-not-allowed';
+          } else if (shouldShowDailyPrices && day.tier === 'eco_savings') {
             cellClasses +=
               'bg-emerald-50/60 dark:bg-emerald-950/40 text-slate-800 dark:text-slate-100 border-emerald-200/70 dark:border-emerald-800/50 hover:border-emerald-500 cursor-pointer';
-          } else if (day.tier === 'high_demand') {
+          } else if (shouldShowDailyPrices && day.tier === 'high_demand') {
             cellClasses +=
               'bg-amber-50/70 dark:bg-amber-950/40 text-slate-800 dark:text-slate-100 border-amber-200/80 dark:border-amber-800/50 hover:border-amber-500 cursor-pointer';
           } else {
             cellClasses +=
-              'bg-white dark:bg-slate-900/60 text-slate-800 dark:text-slate-100 border-slate-100 dark:border-slate-700 hover:border-emerald-400 hover:bg-slate-50 dark:hover:bg-slate-700/70 cursor-pointer';
+              'bg-white dark:bg-slate-900/60 text-slate-800 dark:text-slate-100 border-slate-100 dark:border-slate-700/80 hover:border-emerald-500 hover:bg-emerald-50/40 dark:hover:bg-slate-700/80 cursor-pointer font-semibold';
           }
 
           const titleText = isPast
@@ -310,20 +350,36 @@ export default function EcoCalendar({
               ? 'Past date'
               : 'Fecha pasada'
             : isBooked
-              ? isEn
-                ? 'Booked'
-                : 'Reservado'
-              : isBlocked
+              ? isValidCheckoutBoundary
                 ? isEn
-                  ? 'Unavailable / Blocked'
-                  : 'No disponible / Bloqueado'
-                : `${day.appliedRuleLabel} · $${day.finalPrice.toLocaleString('es-CO')} COP${
-                    day.minStay > 1
-                      ? isEn
-                        ? ` · Min. ${day.minStay} nights`
-                        : ` · Mín. ${day.minStay} noches`
-                      : ''
-                  }`;
+                  ? 'Available for check-out'
+                  : 'Disponible para salida (Check-out)'
+                : isEn
+                  ? 'Booked'
+                  : 'Reservado'
+              : isBlocked
+                ? isValidCheckoutBoundary
+                  ? isEn
+                    ? 'Available for check-out'
+                    : 'Disponible para salida (Check-out)'
+                  : isEn
+                    ? 'Unavailable'
+                    : 'No disponible'
+                : shouldShowDailyPrices
+                  ? `${day.appliedRuleLabel} · $${day.finalPrice.toLocaleString('es-CO')} COP${
+                      day.minStay > 1
+                        ? isEn
+                          ? ` · Min. ${day.minStay} nights`
+                          : ` · Mín. ${day.minStay} noches`
+                        : ''
+                    }`
+                  : day.minStay > 1
+                    ? isEn
+                      ? `Available · Min. ${day.minStay} nights`
+                      : `Disponible · Estadía mínima: ${day.minStay} noches`
+                    : isEn
+                      ? 'Available'
+                      : 'Disponible';
 
           return (
             <button
@@ -331,12 +387,23 @@ export default function EcoCalendar({
               type="button"
               disabled={isDisabled}
               title={titleText}
+              onMouseEnter={() => {
+                if (!isDisabled) setHoveredDate(day.date);
+              }}
               onClick={() => handleDayClick(day.date, day.isAvailable, day.unavailableReason)}
               className={cellClasses}
             >
-              <span className="text-[11px] leading-none font-bold">{dayNumber}</span>
+              <span
+                className={
+                  shouldShowDailyPrices
+                    ? 'text-[11px] leading-none font-bold'
+                    : 'text-xs sm:text-sm leading-none'
+                }
+              >
+                {dayNumber}
+              </span>
 
-              {!isPast && (
+              {shouldShowDailyPrices && !isPast && (
                 <span
                   className={`text-[9px] leading-tight mt-0.5 font-semibold tracking-tight ${
                     isStart || isEnd
@@ -364,7 +431,6 @@ export default function EcoCalendar({
                 </span>
               )}
 
-              {/* Punto indicador de precio personalizado (vista anfitrión) */}
               {mode === 'host' && hasCustomOverride && !isStart && !isEnd && (
                 <span className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-emerald-500" />
               )}
@@ -372,33 +438,116 @@ export default function EcoCalendar({
           );
         })}
       </div>
+    </div>
+  );
 
-      {/* Leyenda EcoBooking */}
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 dark:border-slate-700 text-[10px] text-slate-500 dark:text-slate-400">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-emerald-200 border border-emerald-400" />
-            {isEn ? 'Eco-Savings' : 'Eco-Ahorro'}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-amber-200 border border-amber-400" />
-            {isEn ? 'High demand' : 'Alta demanda'}
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="w-2.5 h-2.5 rounded-full bg-slate-200 border border-slate-300" />
-            {mode === 'host'
-              ? isEn
-                ? 'Blocked/Booked'
-                : 'Bloq./Res.'
-              : isEn
-                ? 'Unavailable'
-                : 'Ocupado'}
-          </span>
+  return (
+    <div
+      className={
+        borderless
+          ? 'space-y-4 select-none'
+          : 'bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-2xl p-3.5 shadow-sm space-y-3 select-none'
+      }
+    >
+      {/* Cabecera de navegación de meses */}
+      <div className="flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={handlePrevMonth}
+          disabled={!canGoPrev}
+          aria-label={isEn ? 'Previous month' : 'Mes anterior'}
+          className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed transition-colors cursor-pointer"
+        >
+          <ChevronLeftIcon className="w-4 h-4" />
+        </button>
+
+        <div className="text-center">
+          {numberOfMonths === 1 ? (
+            <h4 className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">
+              {monthNames[viewMonth]} {viewYear}
+            </h4>
+          ) : (
+            <h4 className="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100 md:hidden">
+              {monthNames[viewMonth]} {viewYear}
+            </h4>
+          )}
+          <p className="text-[11px] text-emerald-700 dark:text-emerald-400 font-semibold">
+            {helperSubtitle}
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleNextMonth}
+          aria-label={isEn ? 'Next month' : 'Mes siguiente'}
+          className="p-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+        >
+          <ChevronRightIcon className="w-4 h-4" />
+        </button>
+      </div>
+
+      {/* Meses (1 o 2 columnas en laptop/escritorio) */}
+      {numberOfMonths === 2 ? (
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 md:gap-8">
+          <div>{renderMonthGrid(viewYear, viewMonth, firstMonthDays, firstMonthOffset)}</div>
+          <div className="hidden md:block">
+            {renderMonthGrid(
+              secondMonthInfo.year,
+              secondMonthInfo.month,
+              secondMonthDays,
+              secondMonthOffset
+            )}
+          </div>
+        </div>
+      ) : (
+        renderMonthGrid(viewYear, viewMonth, firstMonthDays, firstMonthOffset)
+      )}
+
+      {/* Leyenda limpia */}
+      <div className="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-100 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400">
+        <div className="flex flex-wrap items-center gap-3">
+          {shouldShowDailyPrices ? (
+            <>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-emerald-200 border border-emerald-400" />
+                {isEn ? 'Eco-Savings' : 'Eco-Ahorro'}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-amber-200 border border-amber-400" />
+                {isEn ? 'High demand' : 'Alta demanda'}
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="w-2.5 h-2.5 rounded-full bg-slate-200 border border-slate-300" />
+                {mode === 'host'
+                  ? isEn
+                    ? 'Blocked/Booked'
+                    : 'Bloq./Res.'
+                  : isEn
+                    ? 'Unavailable'
+                    : 'Ocupado'}
+              </span>
+            </>
+          ) : (
+            <>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-md bg-emerald-600 inline-block" />
+                {isEn ? 'Selected dates' : 'Fechas seleccionadas'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-md bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-600 inline-block" />
+                {isEn ? 'Available' : 'Disponible'}
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <span className="w-3 h-3 rounded-md bg-slate-200 dark:bg-slate-800 inline-block" />
+                {isEn ? 'Unavailable' : 'Ocupado'}
+              </span>
+            </>
+          )}
         </div>
         {mode === 'host' && (
-          <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
+          <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400 font-semibold">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-            Precio manual
+            {isEn ? 'Custom rate' : 'Precio manual'}
           </span>
         )}
       </div>

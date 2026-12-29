@@ -6,7 +6,12 @@ import {
   fetchPropertyPricingBundle,
   fetchUserReviewEligibility,
 } from '@/app/lib/data';
-import { buildSocialDescription, toAbsoluteUrl } from '@/app/lib/site-url';
+import {
+  buildPropertyLocationTitle,
+  buildSocialDescription,
+  titleContainsCity,
+  toAbsoluteUrl,
+} from '@/app/lib/site-url';
 import { Locale, getLocalizedPropertyText, translateCategoryLabel } from '@/app/lib/i18n';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
@@ -56,7 +61,10 @@ export async function buildPropertyMetadata(
     getLocalizedPropertyText(property, locale);
   const hasEnglishDescription = Boolean(property.description_en?.trim());
 
-  const pageTitle = `${localizedTitle} · ${property.city}`;
+  const pageTitle = buildPropertyLocationTitle(localizedTitle, property.city, {
+    country: property.country,
+    includeCountryWhenInternational: true,
+  });
   const fallbackDescription = isEn
     ? `${categoryLabel} in ${property.city}, ${property.country} · Up to ${property.max_guests} guests, ${property.bedrooms} ${property.bedrooms === 1 ? 'bedroom' : 'bedrooms'} & ${property.bathrooms} ${property.bathrooms === 1 ? 'bath' : 'baths'}.`
     : `${property.category} en ${property.city}, ${property.country} · Hasta ${property.max_guests} huéspedes, ${property.bedrooms} ${property.bedrooms === 1 ? 'habitación' : 'habitaciones'} y ${property.bathrooms} ${property.bathrooms === 1 ? 'baño' : 'baños'}.`;
@@ -97,7 +105,11 @@ export async function buildPropertyMetadata(
   const ogImageDescriptor = hasPrimaryImage
     ? {
         url: ogImageUrl,
-        alt: `${localizedTitle} — ${property.city}`,
+        alt: buildPropertyLocationTitle(localizedTitle, property.city, {
+          separator: ' — ',
+          country: property.country,
+          includeCountryWhenInternational: true,
+        }),
       }
     : {
         url: ogImageUrl,
@@ -199,12 +211,13 @@ export default async function PropertyDetailView({
   const promoWhatsappFormatted = property.host_public_whatsapp
     ? formatPhoneDisplay(property.host_public_whatsapp)
     : '';
+  const hasCityInTitle = titleContainsCity(localizedTitle, property.city);
   const directWhatsappHref = property.host_public_whatsapp
     ? buildWhatsAppUrl(
         property.host_public_whatsapp,
         isEn
-          ? `Hi! I'm interested in "${localizedTitle}" in ${property.city}: ${canonicalUrl}`
-          : `¡Hola! Me interesa el alojamiento "${localizedTitle}" en ${property.city}: ${canonicalUrl}`
+          ? `Hi! I'm interested in "${localizedTitle}"${hasCityInTitle ? '' : ` in ${property.city}`}: ${canonicalUrl}`
+          : `¡Hola! Me interesa el alojamiento "${localizedTitle}"${hasCityInTitle ? '' : ` en ${property.city}`}: ${canonicalUrl}`
       )
     : '';
 

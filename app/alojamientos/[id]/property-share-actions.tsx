@@ -7,6 +7,7 @@ import {
   ClipboardDocumentIcon,
 } from '@heroicons/react/24/outline';
 import { formatPhoneDisplay } from '@/app/lib/phone';
+import { buildPropertyLocationTitle } from '@/app/lib/site-url';
 
 interface PropertyShareActionsProps {
   title: string;
@@ -30,7 +31,7 @@ export default function PropertyShareActions({
     : '';
 
   const buildShareText = () => {
-    const heading = `${title} · ${city}`;
+    const heading = buildPropertyLocationTitle(title, city);
     if (formattedPhone) {
       return `${heading}\n📲 WhatsApp: ${formattedPhone}\n${canonicalUrl}`;
     }
