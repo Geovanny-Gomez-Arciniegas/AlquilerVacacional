@@ -222,6 +222,21 @@ export default function Header({ user }: HeaderProps) {
 
             {isLoggedIn && (
               <Link
+                href="/perfil"
+                className={clsx(
+                  "flex items-center gap-1 px-2.5 lg:px-3.5 py-1.5 lg:py-2 text-xs lg:text-sm font-semibold rounded-full border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 shadow-sm hover:border-slate-300 transition-all whitespace-nowrap",
+                  {
+                    "bg-emerald-50 dark:bg-emerald-950/70 border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-300 font-bold": pathname.startsWith('/perfil')
+                  }
+                )}
+              >
+                <UserCircleIcon className="w-3.5 h-3.5 lg:w-4 lg:h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span>{isEn ? 'Profile' : 'Mi Perfil'}</span>
+              </Link>
+            )}
+
+            {isLoggedIn && (
+              <Link
                 href="/mensajes"
                 className={clsx(
                   "relative flex items-center gap-1.5 px-2.5 lg:px-3.5 py-1.5 lg:py-2 text-xs lg:text-sm font-semibold rounded-full border border-slate-200 text-slate-700 bg-white hover:bg-slate-50 shadow-sm hover:border-slate-300 transition-all whitespace-nowrap",

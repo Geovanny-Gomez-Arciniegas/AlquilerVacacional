@@ -9,6 +9,12 @@ export type User = {
   email: string;
   password?: string; // Optional for security when fetching public data
   role: Role;
+  phone?: string | null;
+  phone_country?: string | null;
+  display_name?: string | null;
+  bio?: string | null;
+  allow_public_whatsapp?: boolean;
+  updated_at?: string | null;
   created_at: string;
 };
 
@@ -195,6 +201,8 @@ export type PropertyWithPrimaryImage = Property & {
 export type PropertyDetail = Property & {
   host_name: string;
   host_email: string;
+  host_bio?: string | null;
+  host_public_whatsapp?: string | null;
   images: Image[];
 };
 
@@ -203,6 +211,9 @@ export type FormattedBooking = Booking & {
   property_city: string;
   guest_name: string;
   guest_email: string;
+  guest_phone?: string | null;
+  host_name?: string;
+  host_phone?: string | null;
   property_image?: string;
 };
 

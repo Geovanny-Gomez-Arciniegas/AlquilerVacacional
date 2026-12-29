@@ -63,6 +63,13 @@ export default function HostHeader() {
             </span>
 
             <Link
+              href="/perfil"
+              className="flex items-center gap-1.5 px-3 sm:px-3.5 py-2 text-xs font-extrabold tracking-wide uppercase rounded-xl border border-emerald-700/70 bg-emerald-950/60 text-emerald-300 hover:text-white hover:bg-emerald-700 transition-all cursor-pointer whitespace-nowrap"
+            >
+              {isEn ? 'My Profile' : 'Mi Perfil'}
+            </Link>
+
+            <Link
               href={isEn ? '/en' : '/'}
               className="flex items-center gap-1.5 px-3.5 sm:px-4 py-2 text-xs font-extrabold tracking-wide uppercase rounded-xl border border-slate-700 text-slate-200 hover:text-white hover:bg-slate-800 hover:border-slate-600 transition-all cursor-pointer whitespace-nowrap"
             >

@@ -15,8 +15,10 @@ import {
   BuildingOffice2Icon,
   UserGroupIcon,
   LockClosedIcon,
+  PhoneIcon,
 } from '@heroicons/react/24/outline';
 import { ArrowRightIcon } from '@heroicons/react/20/solid';
+import { PHONE_COUNTRIES } from '@/app/lib/phone';
 
 const ALLOW_HOST_REGISTRATION = false;
 
@@ -339,6 +341,45 @@ export default function LoginForm() {
                     className="w-full pl-10 pr-4 py-3 bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white dark:focus:bg-slate-900 transition-all"
                   />
                   <AtSymbolIcon className="w-5 h-5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1" htmlFor="register-phone">
+                  {isEn ? 'Phone / WhatsApp' : 'Teléfono / WhatsApp'}{' '}
+                  {registerRole === 'host' ? (
+                    <span className="text-rose-600 dark:text-rose-400">*</span>
+                  ) : (
+                    <span className="text-[10px] font-normal text-slate-400">
+                      ({isEn ? 'optional' : 'opcional'})
+                    </span>
+                  )}
+                </label>
+                <div className="grid grid-cols-12 gap-2">
+                  <select
+                    name="phoneCountry"
+                    defaultValue="+57"
+                    aria-label={isEn ? 'Country code' : 'Indicativo'}
+                    className="col-span-5 px-2.5 py-3 bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  >
+                    {PHONE_COUNTRIES.map((c) => (
+                      <option key={c.code} value={c.code}>
+                        {c.iso} {c.code}
+                      </option>
+                    ))}
+                  </select>
+                  <div className="col-span-7 relative">
+                    <input
+                      id="register-phone"
+                      type="tel"
+                      inputMode="tel"
+                      name="phoneNumber"
+                      required={registerRole === 'host'}
+                      placeholder="324 550 7630"
+                      className="w-full pl-9 pr-3 py-3 bg-slate-50 dark:bg-slate-900/70 border border-slate-200 dark:border-slate-700 rounded-2xl text-xs font-semibold text-slate-800 dark:text-slate-100 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:bg-white dark:focus:bg-slate-900 transition-all"
+                    />
+                    <PhoneIcon className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                  </div>
                 </div>
               </div>
 
