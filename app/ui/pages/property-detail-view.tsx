@@ -75,6 +75,10 @@ export async function buildPropertyMetadata(
     ? formatPhoneDisplay(property.host_public_whatsapp)
     : '';
 
+  const socialShareTitle = promoWhatsappFormatted
+    ? `${buildSocialDescription(pageTitle, localizedTitle, 44)} · WhatsApp ${promoWhatsappFormatted}`
+    : pageTitle;
+
   const socialShareDescription = promoWhatsappFormatted
     ? buildSocialDescription(
         `📲 WhatsApp ${promoWhatsappFormatted} · ${seoDescription}`,
@@ -119,13 +123,13 @@ export async function buildPropertyMetadata(
       locale: isEn ? 'en_US' : 'es_CO',
       siteName: 'EcoBooking',
       url: canonicalUrl,
-      title: pageTitle,
+      title: socialShareTitle,
       description: socialShareDescription,
       images: [ogImageDescriptor],
     },
     twitter: {
       card: 'summary_large_image',
-      title: pageTitle,
+      title: socialShareTitle,
       description: socialShareDescription,
       images: [ogImageUrl],
     },
