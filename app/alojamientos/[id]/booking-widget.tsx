@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 import { useRouter } from 'next/navigation';
 import { createBooking } from '@/app/lib/actions';
 import type { PropertyPricingBundle } from '@/app/lib/data';
@@ -22,6 +23,7 @@ import {
   ChevronDownIcon,
   SparklesIcon,
   TagIcon,
+  XMarkIcon,
 } from '@heroicons/react/24/outline';
 import { useCurrency } from '@/app/ui/currency-context';
 
@@ -96,10 +98,24 @@ export default function BookingWidget({
     setErrorMsg('');
     setStartDate(newStart);
     setEndDate(newEnd);
-    if (newStart && newEnd) {
-      setShowCalendar(false);
-    }
   };
+
+  useEffect(() => {
+    if (!showCalendar) return;
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowCalendar(false);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.body.style.overflow = prevOverflow;
+      window.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [showCalendar]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -329,37 +345,22 @@ export default function BookingWidget({
             </div>
           </div>
 
-          {/* Botón explícito para ver tarifas del calendario */}
+          {/* Botón explícito para abrir calendario centrado */}
           <button
             type="button"
-            onClick={() => setShowCalendar((prev) => !prev)}
-            className="w-full flex items-center justify-between px-3 py-2 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-50 dark:hover:bg-emerald-950/70 border border-emerald-100 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold transition-colors"
+            onClick={() => setShowCalendar(true)}
+            className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl bg-emerald-50/70 dark:bg-emerald-950/40 hover:bg-emerald-100/80 dark:hover:bg-emerald-950/70 border border-emerald-200/80 dark:border-emerald-800/60 text-emerald-800 dark:text-emerald-300 text-xs font-bold transition-colors cursor-pointer"
           >
             <span className="flex items-center gap-1.5">
               <CalendarDaysIcon className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
-              {showCalendar
-                ? isEn
-                  ? 'Hide price calendar'
-                  : 'Ocultar calendario de precios'
-                : isEn
-                  ? 'View daily prices on calendar'
-                  : 'Ver precios por día en el calendario'}
+              {isEn
+                ? 'Select dates on calendar'
+                : 'Seleccionar fechas en el calendario'}
             </span>
-            <ChevronDownIcon
-              className={`w-4 h-4 transition-transform duration-200 ${showCalendar ? 'rotate-180' : ''}`}
-            />
+            <span className="text-[11px] font-extrabold text-emerald-700 dark:text-emerald-400 underline">
+              {isEn ? 'Open' : 'Abrir'}
+            </span>
           </button>
-
-          {showCalendar && (
-            <EcoCalendar
-              pricingConfig={pricingConfig}
-              startDate={startDate}
-              endDate={endDate}
-              onRangeChange={handleRangeChange}
-              mode="guest"
-              compact
-            />
-          )}
 
           {/* Sugeridor Eco-Ahorro de fechas flexibles */}
           {flexibleHint && (
@@ -533,10 +534,7 @@ export default function BookingWidget({
           </div>
           <button
             type="button"
-            onClick={() => {
-              setShowCalendar(true);
-              document.getElementById('booking-widget-form')?.scrollIntoView({ behavior: 'smooth' });
-            }}
+            onClick={() => setShowCalendar(true)}
             className="text-[11px] font-bold text-emerald-700 dark:text-emerald-400 underline truncate block"
           >
             {startDate && endDate
@@ -559,6 +557,184 @@ export default function BookingWidget({
           {isLoggedIn ? (isEn ? 'Book' : 'Reservar') : isEn ? 'Sign in' : 'Ingresar'}
         </button>
       </div>
+
+      {/* Modal centrado de selección de fechas (2 meses en laptop/PC, sin precios debajo de cada día) */}
+      {showCalendar &&
+        typeof document !== 'undefined' &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-center justify-center p-3 sm:p-4 bg-slate-900/60 dark:bg-slate-950/75 backdrop-blur-sm animate-in fade-in duration-150"
+            onClick={() => setShowCalendar(false)}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="booking-calendar-modal-title"
+          >
+            <div
+              className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-2xl max-h-[92vh] flex flex-col shadow-2xl overflow-hidden animate-in zoom-in-95 duration-150"
+              onClick={(e) => e.stopPropagation()}
+            >
+              {/* Encabezado del modal con resumen Llegada -> Salida */}
+              <div className="px-5 sm:px-6 py-4 border-b border-slate-100 dark:border-slate-700 flex items-start justify-between gap-4 bg-slate-50/70 dark:bg-slate-900/50">
+                <div className="space-y-1 min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3
+                      id="booking-calendar-modal-title"
+                      className="text-base sm:text-lg font-extrabold text-slate-900 dark:text-slate-100"
+                    >
+                      {quote.nights > 0
+                        ? isEn
+                          ? `${quote.nights} ${quote.nights === 1 ? 'night' : 'nights'} selected`
+                          : `${quote.nights} ${quote.nights === 1 ? 'noche seleccionada' : 'noches seleccionadas'}`
+                        : isEn
+                          ? 'Select your travel dates'
+                          : 'Selecciona tus fechas de viaje'}
+                    </h3>
+                  </div>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {startDate && endDate
+                      ? `${formatDate(startDate)} → ${formatDate(endDate)}`
+                      : startDate
+                        ? isEn
+                          ? `Check-in: ${formatDate(startDate)} · Now pick your check-out date`
+                          : `Llegada: ${formatDate(startDate)} · Ahora elige tu fecha de salida`
+                        : isEn
+                          ? 'Choose your check-in and check-out dates below'
+                          : 'Elige tu fecha de llegada y de salida en el calendario'}
+                  </p>
+                </div>
+
+                <div className="flex items-center gap-2 shrink-0">
+                  <div className="hidden sm:flex items-center divide-x divide-slate-200 dark:divide-slate-700 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs overflow-hidden">
+                    <div
+                      className={`px-3 py-1.5 ${
+                        !startDate
+                          ? 'bg-emerald-50/80 dark:bg-emerald-950/60 ring-1 ring-inset ring-emerald-500'
+                          : ''
+                      }`}
+                    >
+                      <span className="block text-[9px] uppercase font-bold text-slate-400">
+                        {isEn ? 'Check-in' : 'Llegada'}
+                      </span>
+                      <span className="font-bold text-slate-800 dark:text-slate-100">
+                        {startDate ? formatDate(startDate) : '—'}
+                      </span>
+                    </div>
+                    <div
+                      className={`px-3 py-1.5 ${
+                        startDate && !endDate
+                          ? 'bg-emerald-50/80 dark:bg-emerald-950/60 ring-1 ring-inset ring-emerald-500'
+                          : ''
+                      }`}
+                    >
+                      <span className="block text-[9px] uppercase font-bold text-slate-400">
+                        {isEn ? 'Check-out' : 'Salida'}
+                      </span>
+                      <span className="font-bold text-slate-800 dark:text-slate-100">
+                        {endDate ? formatDate(endDate) : '—'}
+                      </span>
+                    </div>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowCalendar(false)}
+                    aria-label={isEn ? 'Close calendar' : 'Cerrar calendario'}
+                    className="p-2 rounded-full text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white hover:bg-slate-200/60 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                  >
+                    <XMarkIcon className="w-5 h-5" />
+                  </button>
+                </div>
+              </div>
+
+              {/* Cuerpo del calendario (2 meses lado a lado en laptop/PC) */}
+              <div className="p-5 sm:p-6 overflow-y-auto flex-1">
+                <EcoCalendar
+                  pricingConfig={pricingConfig}
+                  startDate={startDate}
+                  endDate={endDate}
+                  onRangeChange={handleRangeChange}
+                  mode="guest"
+                  numberOfMonths={2}
+                  showDailyPrices={false}
+                  borderless
+                />
+
+                {startDate && endDate && quote.validationError && (
+                  <div className="mt-4 p-3 bg-rose-50 dark:bg-rose-950/60 border border-rose-200 dark:border-rose-800/60 rounded-xl text-rose-700 dark:text-rose-200 text-xs font-semibold">
+                    {quote.validationError}
+                  </div>
+                )}
+              </div>
+
+              {/* Pie del modal con precio total del rango y botones Borrar / Aplicar */}
+              <div className="px-5 sm:px-6 py-4 border-t border-slate-100 dark:border-slate-700 bg-slate-50/70 dark:bg-slate-900/50 flex flex-wrap items-center justify-between gap-3">
+                <div className="min-w-0">
+                  {quote.nights > 0 && quote.isAvailable ? (
+                    <div>
+                      <div className="text-sm sm:text-base font-black text-slate-900 dark:text-slate-100">
+                        <span className="text-emerald-600 dark:text-emerald-400">
+                          {formatDisplayPrice(quote.totalPrice)}
+                        </span>
+                        <span className="text-xs font-semibold text-slate-500 dark:text-slate-400 ml-1.5">
+                          · {quote.nights}{' '}
+                          {isEn
+                            ? quote.nights === 1
+                              ? 'night'
+                              : 'nights'
+                            : quote.nights === 1
+                              ? 'noche'
+                              : 'noches'}{' '}
+                          ({formatDisplayPrice(quote.averageNightlyPrice)} /{' '}
+                          {isEn ? 'night' : 'noche'})
+                        </span>
+                      </div>
+                      {formatReference(quote.totalPrice) && (
+                        <p className="text-[11px] text-slate-400">
+                          Ref: {formatReference(quote.totalPrice)}
+                        </p>
+                      )}
+                    </div>
+                  ) : (
+                    <span className="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      {startDate && !endDate
+                        ? isEn
+                          ? 'Select your check-out date to see the total price'
+                          : 'Elige la fecha de salida para calcular el total'
+                        : isEn
+                          ? 'Select available dates to calculate your stay'
+                          : 'Selecciona fechas disponibles para calcular tu estadía'}
+                    </span>
+                  )}
+                </div>
+
+                <div className="flex items-center gap-2.5 ml-auto">
+                  {(startDate || endDate) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg('');
+                        setStartDate('');
+                        setEndDate('');
+                      }}
+                      className="px-3.5 py-2.5 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-200/70 dark:hover:bg-slate-700 transition-colors cursor-pointer"
+                    >
+                      {isEn ? 'Clear dates' : 'Borrar fechas'}
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={!startDate || !endDate || !quote.isAvailable}
+                    onClick={() => setShowCalendar(false)}
+                    className="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:cursor-not-allowed text-white text-xs font-extrabold shadow-sm transition-colors cursor-pointer"
+                  >
+                    {isEn ? 'Apply dates' : 'Aplicar fechas'}
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
     </>
   );
 }
